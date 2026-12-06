@@ -1,7 +1,5 @@
 # Proposal
 
-No Plane issue: this is a docs-only change that seeds specs.
-
 ## Why
 
 The API's baseline specs land in a separate PR (`baseline-api-specs`). The web app in `src/frontend` has its own behaviour that a future change needs to write a delta against: session handling, the fill-up forms and what each page offers.
