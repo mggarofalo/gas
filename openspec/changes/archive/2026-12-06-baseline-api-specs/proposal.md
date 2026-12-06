@@ -1,7 +1,5 @@
 # Proposal
 
-No Plane issue: this is a docs-only change that seeds the first specs.
-
 ## Why
 
 OpenSpec was set up in #149 but `openspec/specs/` is empty, so a future change has nothing to write a delta against. This change records what the API and its background services do today, so later `feat` and `fix` changes can state exactly which behaviour they alter.

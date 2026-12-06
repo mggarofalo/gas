@@ -14,15 +14,15 @@ context: |
     household_id (or a path to one), an EF global query filter, and a test in
     HouseholdIsolationTests.
 
-  Every behaviour change is tracked by a non-epic Plane issue (GAS-<n>). Name
-  the OpenSpec change `gas-<n>-<slug>` so change, branch and PR line up.
+  Name each OpenSpec change `<slug>` and its branch `<type>/<slug>` so
+  change, branch and PR line up.
 
   Commit conventions and the OpenSpec workflow are in AGENTS.md; they are
   binding and not repeated here.
 
 rules:
   proposal:
-    - Open with the Plane issue id (GAS-<n>) and state what is out of scope.
+    - State what is out of scope.
     - List the endpoints whose request or response shape changes, and say whether src/frontend/src/lib/types.ts must change with them. Mark an incompatible change **BREAKING**.
     - Say whether the change adds an EF migration or a data backfill.
   specs:
