@@ -179,4 +179,44 @@ public class FillUpReceiptEndpointTests : IClassFixture<TestWebAppFactory>
         body.GetProperty("stationAddress").GetString().Should().Be("123 Main St");
         body.GetProperty("notes").GetString().Should().Be("Updated notes");
     }
+
+    [Fact]
+    public async Task PutFillUp_WithVehicleId_MovesTheFillUpToThatVehicle()
+    {
+        var client = await _factory.CreateAuthenticatedClientAsync();
+        var vehicleId = await CreateVehicleAsync(client);
+        var otherVehicleId = await CreateVehicleAsync(client);
+        var id = (await CreateFillUpAsync(client, vehicleId)).GetProperty("id").GetString();
+
+        var response = await client.PutAsync($"/api/fill-ups/{id}",
+            new MultipartFormDataContent { { new StringContent(otherVehicleId), "vehicleId" } });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("vehicleId").GetString().Should().Be(otherVehicleId);
+        var reread = await client.GetFromJsonAsync<JsonElement>($"/api/fill-ups/{id}");
+        reread.GetProperty("vehicleId").GetString().Should().Be(otherVehicleId);
+    }
+
+    [Theory]
+    [InlineData("not-a-guid")]
+    [InlineData("00000000-0000-0000-0000-000000000001")]
+    public async Task PutFillUp_WithUnknownVehicleId_Returns400AndKeepsTheVehicle(string badVehicleId)
+    {
+        var client = await _factory.CreateAuthenticatedClientAsync();
+        var vehicleId = await CreateVehicleAsync(client);
+        var id = (await CreateFillUpAsync(client, vehicleId)).GetProperty("id").GetString();
+
+        var response = await client.PutAsync($"/api/fill-ups/{id}", new MultipartFormDataContent
+        {
+            { new StringContent(badVehicleId), "vehicleId" },
+            { new StringContent("Changed"), "stationName" },
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        problem.GetProperty("errors").GetProperty("vehicleId")[0].GetString().Should().Be("Vehicle not found");
+        var reread = await client.GetFromJsonAsync<JsonElement>($"/api/fill-ups/{id}");
+        reread.GetProperty("vehicleId").GetString().Should().Be(vehicleId);
+        reread.GetProperty("stationName").GetString().Should().Be("Test Station");
+    }
 }

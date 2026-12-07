@@ -1,4 +1,4 @@
-import { useId, useState, useEffect, useCallback } from "react";
+import { useId, useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm, Controller } from "react-hook-form";
@@ -16,7 +16,7 @@ const editFillUpSchema = z.object({
   vehicleId: z.string().min(1, "Vehicle is required"),
   date: z.string().min(1, "Date is required"),
   odometerMiles: z.number({ error: "Odometer is required" }).positive("Must be positive"),
-  gallons: z.string().min(1, "Gallons is required"),
+  totalPrice: z.string().min(1, "Total price is required"),
   pricePerGallon: z.string().min(1, "Price is required"),
   octaneRating: z.number().nullable().optional(),
   stationName: z.string().min(1, "Station name is required"),
@@ -45,10 +45,15 @@ export default function EditFillUp() {
     queryFn: () => apiFetch<FillUp>(`/api/fill-ups/${fillUpId}`),
   });
 
-  const { data: vehicles } = useQuery({
-    queryKey: ["vehicles"],
-    queryFn: () => apiFetch<Vehicle[]>("/api/vehicles"),
+  // All vehicles, so a fill-up on a deactivated vehicle still shows it.
+  const { data: allVehicles } = useQuery({
+    queryKey: ["vehicles", "all"],
+    queryFn: () => apiFetch<Vehicle[]>("/api/vehicles?active=false"),
   });
+  const vehicles = useMemo(
+    () => allVehicles?.filter((v) => v.isActive || v.id === fillUp?.vehicleId),
+    [allVehicles, fillUp?.vehicleId],
+  );
 
   const { data: stationSuggestions } = useQuery({
     queryKey: ["station-suggestions", stationQuery],
@@ -71,14 +76,15 @@ export default function EditFillUp() {
     resolver: standardSchemaResolver(editFillUpSchema),
   });
 
-  // Populate form when fillUp loads
+  // Populate the form once the fill-up and the vehicle options have loaded,
+  // so the select shows the fill-up's vehicle.
   useEffect(() => {
-    if (fillUp) {
+    if (fillUp && vehicles) {
       reset({
         vehicleId: fillUp.vehicleId,
         date: fillUp.date.split("T")[0],
         odometerMiles: fillUp.odometerMiles,
-        gallons: fillUp.gallons.toString(),
+        totalPrice: fillUp.totalCost.toFixed(2),
         pricePerGallon: fillUp.pricePerGallon.toString(),
         octaneRating: fillUp.octaneRating,
         stationName: fillUp.stationName,
@@ -88,19 +94,40 @@ export default function EditFillUp() {
         notes: fillUp.notes,
       });
     }
-  }, [fillUp, reset]);
+  }, [fillUp, vehicles, reset]);
 
   const latitude = watch("latitude");
   const longitude = watch("longitude");
+
+  // Gallons follow from total ÷ price, as on the new form. Untouched totals keep
+  // the stored gallons, which may be exact (for example from a YNAB memo).
+  const watchedTotalPrice = watch("totalPrice");
+  const watchedPricePerGallon = watch("pricePerGallon");
+  const totalsChanged =
+    fillUp != null &&
+    (parseFloat(watchedTotalPrice) !== fillUp.totalCost ||
+      parseFloat(watchedPricePerGallon) !== fillUp.pricePerGallon);
+  const displayedGallons = useMemo(() => {
+    if (!fillUp) return null;
+    if (!totalsChanged) return fillUp.gallons;
+    return gallonsFor(watchedTotalPrice, watchedPricePerGallon);
+  }, [fillUp, totalsChanged, watchedTotalPrice, watchedPricePerGallon]);
 
   const updateMutation = useMutation({
     mutationFn: async (data: EditFillUpFormData) => {
       // The API reads multipart form data, not JSON (see FillUpEndpoints PUT)
       const formData = new FormData();
+      formData.append("vehicleId", data.vehicleId);
       formData.append("date", data.date);
       formData.append("odometerMiles", data.odometerMiles.toString());
-      formData.append("gallons", parseFloat(data.gallons).toString());
-      formData.append("pricePerGallon", parseFloat(data.pricePerGallon).toString());
+      const totalCost = parseFloat(data.totalPrice);
+      const ppg = parseFloat(data.pricePerGallon);
+      if (fillUp && (totalCost !== fillUp.totalCost || ppg !== fillUp.pricePerGallon)) {
+        formData.append("totalCost", totalCost.toString());
+        formData.append("pricePerGallon", ppg.toString());
+        const gallons = gallonsFor(data.totalPrice, data.pricePerGallon);
+        if (gallons != null) formData.append("gallons", gallons.toString());
+      }
       formData.append("stationName", data.stationName);
       formData.append("stationAddress", data.stationAddress ?? "");
       formData.append("notes", data.notes ?? "");
@@ -242,26 +269,26 @@ export default function EditFillUp() {
           </div>
         </div>
 
-        {/* Gallons + Price */}
-        <div className="grid gap-4 sm:grid-cols-2">
+        {/* Total, price and calculated gallons */}
+        <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label htmlFor={`${formId}-gallons`} className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Gallons</label>
+            <label htmlFor={`${formId}-totalPrice`} className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Total Price</label>
             <Controller
-              name="gallons"
+              name="totalPrice"
               control={control}
               render={({ field }) => (
                 <CurrencyInput
-                  id={`${formId}-gallons`}
+                  id={`${formId}-totalPrice`}
                   value={field.value ?? ""}
                   onChange={field.onChange}
-                  decimals={3}
-                  placeholder="0.000"
+                  decimals={2}
+                  placeholder="0.00"
                   className={inputClass}
                 />
               )}
             />
-            {errors.gallons && (
-              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.gallons.message}</p>
+            {errors.totalPrice && (
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.totalPrice.message}</p>
             )}
           </div>
           <div>
@@ -283,6 +310,13 @@ export default function EditFillUp() {
             {errors.pricePerGallon && (
               <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.pricePerGallon.message}</p>
             )}
+          </div>
+          <div>
+            <label htmlFor={`${formId}-gallons`} className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Gallons</label>
+            <output id={`${formId}-gallons`} className="flex h-[38px] items-center rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 text-sm text-gray-600 dark:text-gray-400">
+              {displayedGallons != null ? displayedGallons.toFixed(3) : "--"}
+            </output>
+            <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">Calculated</p>
           </div>
         </div>
 
@@ -419,4 +453,12 @@ export default function EditFillUp() {
       </form>
     </div>
   );
+}
+
+/** Gallons from a total price and a price per gallon, to 3 decimal places. */
+function gallonsFor(totalPrice: string, pricePerGallon: string): number | null {
+  const total = parseFloat(totalPrice);
+  const ppg = parseFloat(pricePerGallon);
+  if (!total || !ppg) return null;
+  return Math.round((total / ppg) * 1000) / 1000;
 }

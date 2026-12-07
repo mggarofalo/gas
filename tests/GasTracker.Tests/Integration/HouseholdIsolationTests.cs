@@ -254,6 +254,21 @@ public class HouseholdIsolationTests : IClassFixture<TestWebAppFactory>
     }
 
     [Fact]
+    public async Task FillUps_MoveToAnotherHouseholdsVehicle_IsRejectedLikeAnUnknownVehicle()
+    {
+        foreach (var (caller, other) in BothDirections(await TwoHouseholdsAsync()))
+        {
+            var move = new MultipartFormDataContent { { new StringContent(other.VehicleId.ToString()), "vehicleId" } };
+            var response = await caller.Client.PutAsync($"/api/fill-ups/{caller.FillUpId}", move);
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("Vehicle not found");
+            (await InDbAsync(db => db.FillUps.IgnoreQueryFilters().Where(f => f.Id == caller.FillUpId).Select(f => f.VehicleId).SingleAsync()))
+                .Should().Be(caller.VehicleId);
+        }
+    }
+
+    [Fact]
     public async Task FillUps_CreateAgainstAnotherHouseholdsVehicle_IsRejectedLikeAnUnknownVehicle()
     {
         foreach (var (caller, other) in BothDirections(await TwoHouseholdsAsync()))
