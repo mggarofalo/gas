@@ -154,6 +154,13 @@ public static class YnabBackfillEndpoints
                         YnabTransactionId = tx.Id,
                         YnabSyncStatus = "synced",
                     });
+
+                    // A pending import of the same transaction is now handled; approving it
+                    // would add a second fill-up with the same transaction id.
+                    var pendingImport = await db.YnabImports.FirstOrDefaultAsync(i =>
+                        i.YnabTransactionId == tx.Id && i.Status == "pending");
+                    if (pendingImport is not null)
+                        pendingImport.Status = "approved";
                 }
 
                 imported++;

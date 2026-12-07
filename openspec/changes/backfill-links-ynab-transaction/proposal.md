@@ -6,6 +6,7 @@
 
 - A backfilled fill-up stores its source transaction's id as its YNAB transaction id and has status `synced`, as an approved import does. Push sync already never sends a fill-up that has a transaction id.
 - The backfill also skips (counting in `skipped`) a transaction that a fill-up in the household is already linked to. Without this, saving a second fill-up with the same transaction id would hit the unique index on `fill_ups.ynab_transaction_id` and fail the whole run.
+- A pending import of the same transaction (left by an earlier pull) is marked `approved` in the same save; approving it later would otherwise hit the same unique index.
 
 Out of scope: fill-ups that earlier backfills already saved without a link (they can't be matched to their transaction reliably, and no UI sends them today); duplicates within one run and odometers imported as 0 (tracked separately); the admin check on the endpoint (tracked separately).
 
@@ -19,7 +20,7 @@ None.
 
 ### Modified Capabilities
 
-- `ynab-backfill`: backfilled fill-up values now include the YNAB link, and de-duplication also checks the transaction id.
+- `ynab-backfill`: backfilled fill-ups are linked to their YNAB transaction (new requirement), and de-duplication also checks the transaction id.
 
 ## Impact
 

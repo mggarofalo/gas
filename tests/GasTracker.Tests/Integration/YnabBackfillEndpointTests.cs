@@ -28,7 +28,7 @@ public class YnabBackfillEndpointTests : IClassFixture<TestWebAppFactory>
         _ynab.Reset();
     }
 
-    private sealed record Setup(HttpClient Client, Guid VehicleId, string PlanId, string AccountId);
+    private sealed record Setup(HttpClient Client, Guid HouseholdId, Guid VehicleId, string PlanId, string AccountId);
 
     private async Task<Setup> SeedAsync()
     {
@@ -53,7 +53,7 @@ public class YnabBackfillEndpointTests : IClassFixture<TestWebAppFactory>
         });
         await db.SaveChangesAsync();
 
-        return new Setup(client, vehicle.Id, planId, accountId);
+        return new Setup(client, householdId, vehicle.Id, planId, accountId);
     }
 
     private void TransactionsAre(Setup setup, params YnabTransactionRead[] transactions) =>
@@ -130,5 +130,40 @@ public class YnabBackfillEndpointTests : IClassFixture<TestWebAppFactory>
         body.GetProperty("imported").GetInt32().Should().Be(0);
         body.GetProperty("skipped").GetInt32().Should().Be(1);
         (await InDbAsync(db => db.FillUps.IgnoreQueryFilters().CountAsync(f => f.VehicleId == setup.VehicleId))).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Backfill_ApprovesAPendingImportOfTheSameTransaction()
+    {
+        var setup = await SeedAsync();
+        var txId = $"tx-{Guid.NewGuid():N}";
+        var importId = await InDbAsync(async db =>
+        {
+            var import = new YnabImport
+            {
+                HouseholdId = setup.HouseholdId,
+                YnabTransactionId = txId,
+                Date = new DateOnly(2026, 5, 1),
+                PayeeName = "Shell",
+                AmountMilliunits = -36000,
+                Gallons = 10m,
+                PricePerGallon = 3.6m,
+                OdometerMiles = 45210,
+                VehicleId = setup.VehicleId,
+            };
+            db.YnabImports.Add(import);
+            await db.SaveChangesAsync();
+            return import.Id;
+        });
+        TransactionsAre(setup, Transaction(setup, txId, "Civic, 87, $3.600, 45210"));
+
+        (await BackfillAsync(setup)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var approveAll = await setup.Client.PostAsync("/api/ynab/imports/approve-all", null);
+
+        (await InDbAsync(db => db.YnabImports.IgnoreQueryFilters().Where(i => i.Id == importId).Select(i => i.Status).SingleAsync()))
+            .Should().Be("approved");
+        approveAll.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await approveAll.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("approved").GetInt32().Should().Be(0);
+        (await InDbAsync(db => db.FillUps.IgnoreQueryFilters().CountAsync(f => f.YnabTransactionId == txId))).Should().Be(1);
     }
 }
