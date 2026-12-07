@@ -1,7 +1,7 @@
 ## REMOVED Requirements
 
 ### Requirement: Edit fill-up form
-**Reason**: It recorded an edit form that couldn't change the vehicle and left the total cost stale. Replaced by "Edit fill-up form fields" and "Edit fill-up totals".
+**Reason**: It recorded an edit form that couldn't change the vehicle and left the total cost stale. Replaced by "Edit fill-up form fields", "Edit fill-up vehicle choices" and "Edit fill-up totals".
 **Migration**: None; the page keeps its route and most of its fields.
 
 ## ADDED Requirements
@@ -17,8 +17,15 @@ The edit form SHALL load the fill-up and show vehicle, date, odometer, octane, t
 - **WHEN** the fill-up already has a receipt
 - **THEN** the form says "A receipt is already attached — uploading a new one replaces it."
 
+### Requirement: Edit fill-up vehicle choices
+The edit form's vehicle options SHALL be the active vehicles plus the fill-up's own vehicle, even when that vehicle is inactive.
+
+#### Scenario: Deactivated vehicle
+- **WHEN** the fill-up's vehicle has been deactivated
+- **THEN** the select shows that vehicle, and saving keeps it
+
 ### Requirement: Edit fill-up totals
-When the total price or price per gallon was changed, the edit form SHALL send `totalCost`, `pricePerGallon` and `gallons` = total ÷ price rounded to 3 decimal places. Otherwise it SHALL send none of the three, so the stored values are kept.
+When the total price or price per gallon was changed, the edit form SHALL send `totalCost`, `pricePerGallon` and `gallons` = total ÷ price rounded to 3 decimal places, leaving `gallons` out when the price is 0. Otherwise it SHALL send none of the three, so the stored values are kept.
 
 #### Scenario: Change the price
 - **WHEN** a person changes the price per gallon of a $40.00 fill-up to 4.000 and saves

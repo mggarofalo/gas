@@ -45,10 +45,15 @@ export default function EditFillUp() {
     queryFn: () => apiFetch<FillUp>(`/api/fill-ups/${fillUpId}`),
   });
 
-  const { data: vehicles } = useQuery({
-    queryKey: ["vehicles"],
-    queryFn: () => apiFetch<Vehicle[]>("/api/vehicles"),
+  // All vehicles, so a fill-up on a deactivated vehicle still shows it.
+  const { data: allVehicles } = useQuery({
+    queryKey: ["vehicles", "all"],
+    queryFn: () => apiFetch<Vehicle[]>("/api/vehicles?active=false"),
   });
+  const vehicles = useMemo(
+    () => allVehicles?.filter((v) => v.isActive || v.id === fillUp?.vehicleId),
+    [allVehicles, fillUp?.vehicleId],
+  );
 
   const { data: stationSuggestions } = useQuery({
     queryKey: ["station-suggestions", stationQuery],
@@ -71,9 +76,10 @@ export default function EditFillUp() {
     resolver: standardSchemaResolver(editFillUpSchema),
   });
 
-  // Populate form when fillUp loads
+  // Populate the form once the fill-up and the vehicle options have loaded,
+  // so the select shows the fill-up's vehicle.
   useEffect(() => {
-    if (fillUp) {
+    if (fillUp && vehicles) {
       reset({
         vehicleId: fillUp.vehicleId,
         date: fillUp.date.split("T")[0],
@@ -88,7 +94,7 @@ export default function EditFillUp() {
         notes: fillUp.notes,
       });
     }
-  }, [fillUp, reset]);
+  }, [fillUp, vehicles, reset]);
 
   const latitude = watch("latitude");
   const longitude = watch("longitude");
@@ -119,7 +125,8 @@ export default function EditFillUp() {
       if (fillUp && (totalCost !== fillUp.totalCost || ppg !== fillUp.pricePerGallon)) {
         formData.append("totalCost", totalCost.toString());
         formData.append("pricePerGallon", ppg.toString());
-        formData.append("gallons", (gallonsFor(data.totalPrice, data.pricePerGallon) ?? 0).toString());
+        const gallons = gallonsFor(data.totalPrice, data.pricePerGallon);
+        if (gallons != null) formData.append("gallons", gallons.toString());
       }
       formData.append("stationName", data.stationName);
       formData.append("stationAddress", data.stationAddress ?? "");

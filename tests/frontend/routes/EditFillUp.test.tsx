@@ -28,12 +28,12 @@ const fillUp = {
   octaneRating: 87, stationAddress: null, receiptUrl: null,
 };
 
-function renderEdit() {
+function renderEdit(vehicles = [civic, sienna], storedFillUp = fillUp) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
-  client.setQueryData(["vehicles"], [civic, sienna]);
-  client.setQueryData(["fill-up", "fill-up-1"], fillUp);
+  client.setQueryData(["vehicles", "all"], vehicles);
+  client.setQueryData(["fill-up", "fill-up-1"], storedFillUp);
   return render(
     <QueryClientProvider client={client}>
       <ToastProvider>
@@ -98,5 +98,33 @@ describe("EditFillUp", () => {
     expect(form.get("totalCost")).toBe("40");
     expect(form.get("pricePerGallon")).toBe("4");
     expect(form.get("gallons")).toBe("10");
+  });
+
+  it("shows and keeps a deactivated current vehicle, and hides other inactive ones", async () => {
+    const user = userEvent.setup();
+    const retiredCivic = { ...civic, isActive: false };
+    const retiredTruck = { ...sienna, id: "vehicle-3", label: "Old Truck", isActive: false };
+    renderEdit([retiredCivic, sienna, retiredTruck]);
+
+    const select = await screen.findByLabelText("Vehicle");
+    await waitFor(() => expect(select).toHaveValue(civic.id));
+    expect(screen.queryByRole("option", { name: "Old Truck" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    expect((await submittedForm()).get("vehicleId")).toBe(civic.id);
+  });
+
+  it("doesn't send gallons when they can't be calculated", async () => {
+    const user = userEvent.setup();
+    renderEdit(undefined, { ...fillUp, pricePerGallon: 0 });
+
+    const total = await screen.findByLabelText("Total Price");
+    await user.clear(total);
+    await user.type(total, "4500");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    const form = await submittedForm();
+    expect(form.get("totalCost")).toBe("45");
+    expect(form.has("gallons")).toBe(false);
   });
 });
