@@ -183,6 +183,26 @@ export async function apiFetch<T>(
   return res.json();
 }
 
+/**
+ * Sign out: ask the API to revoke the refresh token (best effort), then clear
+ * the local session. Goes through apiFetchRaw so an expired access token is
+ * refreshed first and the newest refresh token is the one revoked.
+ */
+export async function logout(): Promise<void> {
+  try {
+    if (getAccessToken()) {
+      await apiFetchRaw("/api/auth/logout", {
+        method: "POST",
+        signal: AbortSignal.timeout(5_000),
+      });
+    }
+  } catch {
+    // Signing out locally must not depend on the server.
+  } finally {
+    clearTokens();
+  }
+}
+
 /** Login - does not use apiFetch since we don't have a token yet */
 export async function login(
   email: string,

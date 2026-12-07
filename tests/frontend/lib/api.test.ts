@@ -8,6 +8,7 @@ import {
   mustResetPassword,
   apiFetch,
   login,
+  logout,
   refreshAccessToken,
   hasValidAccessToken,
   getTokenExpiry,
@@ -308,5 +309,70 @@ describe("login", () => {
     });
 
     await expect(login("user@test.com", "wrong")).rejects.toThrow("Invalid credentials");
+  });
+});
+
+// --- logout ---
+
+describe("logout", () => {
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it("posts to /api/auth/logout with the access token, then clears the session", async () => {
+    const token = makeJwt({ exp: Math.floor(Date.now() / 1000) + 3600 });
+    setTokens({ accessToken: token, refreshToken: "ref" });
+    globalThis.fetch = vi.fn().mockResolvedValue({ ok: true, status: 204 });
+
+    await logout();
+
+    const call = vi.mocked(globalThis.fetch).mock.calls[0];
+    expect(call[0]).toBe("/api/auth/logout");
+    expect(call[1]?.method).toBe("POST");
+    expect((call[1]?.headers as Headers).get("Authorization")).toBe(`Bearer ${token}`);
+    expect(getAccessToken()).toBeNull();
+    expect(getRefreshToken()).toBeNull();
+  });
+
+  it("refreshes an expired access token first, so the newest refresh token is revoked", async () => {
+    const expired = makeJwt({ exp: Math.floor(Date.now() / 1000) - 60 });
+    const fresh = makeJwt({ exp: Math.floor(Date.now() / 1000) + 3600 });
+    setTokens({ accessToken: expired, refreshToken: "old-ref" });
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ accessToken: fresh, refreshToken: "new-ref" }),
+      })
+      .mockResolvedValueOnce({ ok: true, status: 204 });
+
+    await logout();
+
+    const calls = vi.mocked(globalThis.fetch).mock.calls;
+    expect(calls[0][0]).toBe("/api/auth/refresh");
+    expect(calls[1][0]).toBe("/api/auth/logout");
+    expect((calls[1][1]?.headers as Headers).get("Authorization")).toBe(`Bearer ${fresh}`);
+    expect(getRefreshToken()).toBeNull();
+  });
+
+  it("still clears the session when the request fails", async () => {
+    const token = makeJwt({ exp: Math.floor(Date.now() / 1000) + 3600 });
+    setTokens({ accessToken: token, refreshToken: "ref" });
+    globalThis.fetch = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(logout()).resolves.toBeUndefined();
+
+    expect(getAccessToken()).toBeNull();
+    expect(getRefreshToken()).toBeNull();
+  });
+
+  it("sends nothing when there is no session", async () => {
+    globalThis.fetch = vi.fn();
+
+    await logout();
+
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });
