@@ -1,32 +1,42 @@
 schema: spec-driven
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+context: |
+  Gas Tracker is a single-owner, self-hosted app. The owner runs the released
+  GHCR image with docker-compose.yml on a Raspberry Pi (arm64). Agents have no
+  access to that deployment, its database, or the owner's YNAB budget and
+  Paperless-ngx archive.
+  - YNAB and Paperless-ngx are real third-party services holding the owner's
+    data. Tests use fakes; never call either service from tests or scripts.
+  - A YNAB write must never risk a duplicate transaction in the owner's
+    budget. An uncertain send is looked up, never resent blindly
+    (docs/design/backend.md, "YNAB Bank Matching and Push Retries").
+  - Everything the API stores belongs to a household. New data needs a
+    household_id (or a path to one), an EF global query filter, and a test in
+    HouseholdIsolationTests.
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+  Name each OpenSpec change `<slug>` and its branch `<type>/<slug>` so
+  change, branch and PR line up.
 
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+  Commit conventions and the OpenSpec workflow are in AGENTS.md; they are
+  binding and not repeated here.
+
+rules:
+  proposal:
+    - State what is out of scope.
+    - List the endpoints whose request or response shape changes, and say whether src/frontend/src/lib/types.ts must change with them. Mark an incompatible change **BREAKING**.
+    - Say whether the change adds an EF migration or a data backfill.
+  specs:
+    - Use a flat layout, `specs/<capability>/spec.md`, named for a durable behaviour (e.g. `ynab-push-sync`), never for a layer, PR or task.
+    - Where docs/design/ already names a concept, reuse its vocabulary.
+    - 'HTTP error scenarios name the status code and the body shape. Field errors use a validation problem document (`errors` keyed by field); other 400s use `{ "error": "<message>" }`.'
+  design:
+    - Name the project that owns each new piece (GasTracker.Core, GasTracker.Infrastructure, GasTracker.Api, or src/frontend).
+    - For a schema or data change, cover what happens to existing rows, the migration's `Down`, and whether the previous release can run against the new schema.
+  tasks:
+    - Put refactoring tasks (behaviour unchanged, tests still green) before tasks that change behaviour.
+    - Put tests in the same task as the behaviour they cover.
+
+operations:
+  archive:
+    guidance:
+      - Archive on the change's branch as the last commit before squash-merge, after every task is done, so code and specs land in one commit; main only accepts PRs, so archiving after merge would need a second PR.
