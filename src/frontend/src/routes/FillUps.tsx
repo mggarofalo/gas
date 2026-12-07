@@ -22,8 +22,8 @@ export default function FillUps() {
     sortDir: "desc",
   });
   if (vehicleId) params.set("vehicleId", vehicleId);
-  if (dateFrom) params.set("dateFrom", dateFrom);
-  if (dateTo) params.set("dateTo", dateTo);
+  if (dateFrom) params.set("startDate", dateFrom);
+  if (dateTo) params.set("endDate", dateTo);
 
   const { data: vehicles } = useQuery({
     queryKey: ["vehicles"],

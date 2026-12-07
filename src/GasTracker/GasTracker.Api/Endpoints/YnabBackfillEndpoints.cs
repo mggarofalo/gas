@@ -113,9 +113,10 @@ public static class YnabBackfillEndpoints
                 if (price < 1.00m) warnings.Add($"Transaction {tx.Date} {tx.PayeeName}: price=${price} (<$1.00)");
                 if (price > 10.00m) warnings.Add($"Transaction {tx.Date} {tx.PayeeName}: price=${price} (>$10.00)");
 
-                // Dedup
+                // Dedup: a fill-up already linked to this transaction, or the same fill-up by vehicle, date and odometer
                 var exists = await db.FillUps.AnyAsync(f =>
-                    f.VehicleId == vehicleId && f.Date == date && f.OdometerMiles == mileage);
+                    f.YnabTransactionId == tx.Id
+                    || (f.VehicleId == vehicleId && f.Date == date && f.OdometerMiles == mileage));
                 if (exists)
                 {
                     skipped++;
@@ -149,7 +150,17 @@ public static class YnabBackfillEndpoints
                         TotalCost = totalCost,
                         OctaneRating = octane,
                         StationName = tx.PayeeName ?? "Unknown",
+                        // Already in the budget: link it so push sync never sends it again.
+                        YnabTransactionId = tx.Id,
+                        YnabSyncStatus = "synced",
                     });
+
+                    // A pending import of the same transaction is now handled; approving it
+                    // would add a second fill-up with the same transaction id.
+                    var pendingImport = await db.YnabImports.FirstOrDefaultAsync(i =>
+                        i.YnabTransactionId == tx.Id && i.Status == "pending");
+                    if (pendingImport is not null)
+                        pendingImport.Status = "approved";
                 }
 
                 imported++;

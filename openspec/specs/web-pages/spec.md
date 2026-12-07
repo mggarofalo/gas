@@ -41,13 +41,6 @@ The dashboard SHALL draw "MPG Trend" and "Price per Gallon" line charts from the
 - **WHEN** a household has 100 fill-ups
 - **THEN** the charts show the 20 oldest, not the 20 newest
 
-### Requirement: Fill-up list
-`/fill-ups` SHALL list fill-ups 15 per page, newest first, as a table at the `md` breakpoint and above and as cards below it, with "Previous" and "Next" when there is more than one page. It SHALL offer a vehicle filter and from and to date inputs, and "Clear Filters" when any is set. The dates SHALL be sent as `dateFrom` and `dateTo`, which the API ignores.
-
-#### Scenario: Date filter has no effect
-- **WHEN** a person sets a from date of 1 January 2026
-- **THEN** the list still includes earlier fill-ups
-
 ### Requirement: Fill-up detail
 `/fill-ups/{id}` SHALL show the fill-up's fields, trip miles and MPG to 1 decimal place, cost per mile to 3, the Paperless and YNAB statuses as badges, the Paperless error and synced time, and the YNAB account and category names. "View Receipt" SHALL download the receipt with the session's token and open it in a new tab. The page SHALL NOT offer delete, Paperless resync or YNAB retry, and SHALL NOT show the YNAB error.
 
@@ -79,3 +72,10 @@ The dashboard SHALL draw "MPG Trend" and "Price per Gallon" line charts from the
 #### Scenario: Approve
 - **WHEN** a person approves a complete import
 - **THEN** "Import approved and fill-up created" appears and the import leaves the pending tab
+
+### Requirement: Fill-up list and filters
+`/fill-ups` SHALL list fill-ups 15 per page, newest first, as a table at the `md` breakpoint and above and as cards below it, with "Previous" and "Next" when there is more than one page. It SHALL offer a vehicle filter and from and to date inputs, and "Clear Filters" when any is set. The dates SHALL be sent as `startDate` and `endDate`, so the list only shows fill-ups in that range, both dates included.
+
+#### Scenario: Date filter
+- **WHEN** a person sets a from date of 1 January 2026
+- **THEN** the list is requested with `startDate=2026-01-01` and shows no earlier fill-ups
