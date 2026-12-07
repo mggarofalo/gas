@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
-import { clearTokens } from "@/lib/api";
+import { logout } from "@/lib/api";
 import { useTheme } from "@/components/ThemeProvider";
 import VersionBadge from "@/components/VersionBadge";
 
@@ -18,8 +18,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const { theme, setTheme } = useTheme();
 
-  function handleLogout() {
-    clearTokens();
+  async function handleLogout() {
+    await logout();
     window.location.href = "/login";
   }
 

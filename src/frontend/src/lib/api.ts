@@ -95,6 +95,9 @@ export function refreshAccessToken(): Promise<boolean> {
       if (!res.ok) return false;
 
       const data: AuthTokens = await res.json();
+      // The session was cleared or replaced while this was in flight
+      // (for example by logout); don't bring the old one back.
+      if (getRefreshToken() !== refreshToken) return false;
       setTokens(data);
       return true;
     } catch {
@@ -183,6 +186,38 @@ export async function apiFetch<T>(
   }
 
   return res.json();
+}
+
+/** How long signing out waits for the server before clearing the session anyway. */
+export const LOGOUT_TIMEOUT_MS = 5_000;
+
+/**
+ * Sign out: ask the API to revoke the refresh token (best effort), then clear
+ * the local session. Goes through apiFetchRaw so an expired access token is
+ * refreshed first and the newest refresh token is the one revoked. The
+ * deadline covers the whole attempt, refresh included.
+ */
+export async function logout(): Promise<void> {
+  try {
+    if (getAccessToken()) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, LOGOUT_TIMEOUT_MS);
+      });
+      try {
+        await Promise.race([
+          apiFetchRaw("/api/auth/logout", { method: "POST" }),
+          deadline,
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  } catch {
+    // Signing out locally must not depend on the server.
+  } finally {
+    clearTokens();
+  }
 }
 
 /** Login - does not use apiFetch since we don't have a token yet */
