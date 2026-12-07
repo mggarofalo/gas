@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.31.0](https://github.com/mggarofalo/gas/compare/v1.30.1...v1.31.0) (2026-12-07)
+
+
+### Features
+
+* add Household tenancy data model and backfill migration (GAS-97) ([#146](https://github.com/mggarofalo/gas/issues/146)) ([ff8f865](https://github.com/mggarofalo/gas/commit/ff8f86513017b7dc66369069474a70489771bc42))
+* **api:** enforce household isolation on every endpoint ([#148](https://github.com/mggarofalo/gas/issues/148)) ([e79987c](https://github.com/mggarofalo/gas/commit/e79987c943e0dc242f526bb65737c4cfadae6307))
+
+
+### Bug Fixes
+
+* **api:** link backfilled fill-ups to their YNAB transaction ([#154](https://github.com/mggarofalo/gas/issues/154)) ([98c00cf](https://github.com/mggarofalo/gas/commit/98c00cf4992ef20ba65f1b02c3595d215f3c0bb8))
+* let fill-up edits change the vehicle and keep the total consistent ([#156](https://github.com/mggarofalo/gas/issues/156)) ([a8968dc](https://github.com/mggarofalo/gas/commit/a8968dc940fd28518c1939d7025b90788c6f3b1e))
+* restore EF migrations deleted in the TDD rebuild so fresh databases get a schema ([ff8f865](https://github.com/mggarofalo/gas/commit/ff8f86513017b7dc66369069474a70489771bc42))
+* **web:** honour the forced password change after sign-in ([#152](https://github.com/mggarofalo/gas/issues/152)) ([e2e6fd0](https://github.com/mggarofalo/gas/commit/e2e6fd0122af892c8af069c4fa2bc7ba90281c1b))
+* **web:** make the fill-up list's date filter take effect ([#155](https://github.com/mggarofalo/gas/issues/155)) ([1491b9e](https://github.com/mggarofalo/gas/commit/1491b9e39ead5efb11200ca01174010bbdcc4444))
+* **web:** plot the 20 newest fill-ups on the dashboard charts ([#157](https://github.com/mggarofalo/gas/issues/157)) ([b283708](https://github.com/mggarofalo/gas/commit/b2837088d8dca49aa19700bf825a93deabe2517a))
+* **web:** revoke the refresh token when signing out ([#153](https://github.com/mggarofalo/gas/issues/153)) ([4924b71](https://github.com/mggarofalo/gas/commit/4924b71eee2ccb3428c5e82836fa91b9b7c915d6))
+
 ## [1.30.1](https://github.com/mggarofalo/gas/compare/v1.30.0...v1.30.1) (2026-10-10)
 
 
