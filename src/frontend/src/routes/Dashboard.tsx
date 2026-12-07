@@ -64,8 +64,8 @@ export default function Dashboard() {
     queryKey: ["fill-ups", "chart", selectedVehicleId],
     queryFn: () =>
       apiFetch<{ items: FillUp[] }>(
-        `/api/fill-ups?page=1&pageSize=20&sortBy=date&sortDir=asc${vehicleParam}`
-      ).then((r) => r.items),
+        `/api/fill-ups?page=1&pageSize=20&sortBy=date&sortDir=desc${vehicleParam}`
+      ).then((r) => [...r.items].reverse()), // the 20 newest, plotted oldest to newest
   });
 
   const chartDateOpts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };

@@ -32,7 +32,9 @@ vi.mock("@/lib/api", () => ({
 
 // Mock recharts to avoid jsdom SVG rendering issues
 vi.mock("recharts", () => ({
-  LineChart: ({ children }: { children: ReactNode }) => <div data-testid="line-chart">{children}</div>,
+  LineChart: ({ children, data }: { children: ReactNode; data?: unknown }) => (
+    <div data-testid="line-chart" data-points={JSON.stringify(data ?? [])}>{children}</div>
+  ),
   Line: () => <div />,
   XAxis: () => <div />,
   YAxis: () => <div />,
@@ -157,7 +159,7 @@ describe("Dashboard", () => {
     mockApiFetch.mockImplementation((url: string) => {
       if (url.includes("/stats")) return Promise.resolve(stats);
       if (url.includes("/vehicles")) return Promise.resolve(vehicles);
-      if (url.includes("sortDir=desc")) return Promise.resolve(recentFillUps);
+      if (url.includes("pageSize=5")) return Promise.resolve(recentFillUps);
       return Promise.resolve({ items: [] });
     });
 
@@ -217,5 +219,30 @@ describe("Dashboard", () => {
     // Null avgMpg and costPerMile render as "--"
     const dashes = screen.getAllByText("--");
     expect(dashes.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("charts the 20 newest fill-ups, oldest first", async () => {
+    const newestFirst = ["2026-03-03", "2026-02-02", "2026-01-01"].map((date, i) => ({
+      ...recentFillUps.items[0],
+      id: `c${i}`,
+      date,
+      mpg: 30 - i,
+      pricePerGallon: 3 + i / 10,
+    }));
+    mockApiFetch.mockImplementation((url: string) => {
+      if (url.includes("/stats")) return Promise.resolve(stats);
+      if (url.includes("/vehicles")) return Promise.resolve(vehicles);
+      if (url.includes("pageSize=20")) return Promise.resolve({ items: newestFirst });
+      return Promise.resolve({ items: [] });
+    });
+
+    renderDashboard();
+
+    await waitFor(() => expect(screen.getAllByTestId("line-chart")).toHaveLength(2));
+    const chartUrl = mockApiFetch.mock.calls.map((c) => c[0] as string).find((u) => u.includes("pageSize=20"))!;
+    expect(chartUrl).toContain("sortBy=date&sortDir=desc");
+    const [mpgChart] = screen.getAllByTestId("line-chart");
+    const points = JSON.parse(mpgChart.getAttribute("data-points")!) as { mpg: number }[];
+    expect(points.map((p) => p.mpg)).toEqual([28, 29, 30]);
   });
 });

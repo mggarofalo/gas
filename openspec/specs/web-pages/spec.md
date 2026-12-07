@@ -35,11 +35,11 @@ The sidebar SHALL show "Gas Tracker v{version}" from `/health`, or "Gas Tracker 
 - **THEN** the cards show 0 and "--", and "No fill-ups yet." is shown
 
 ### Requirement: Dashboard charts
-The dashboard SHALL draw "MPG Trend" and "Price per Gallon" line charts from the 20 oldest fill-ups (sorted by date ascending, first page of 20). The MPG chart SHALL use only fill-ups with an MPG value. Each chart SHALL be shown only when it has more than one point.
+The dashboard SHALL draw "MPG Trend" and "Price per Gallon" line charts from the 20 newest fill-ups (first page of 20 sorted by date descending), plotted oldest to newest. The MPG chart SHALL use only fill-ups with an MPG value. Each chart SHALL be shown only when it has more than one point.
 
 #### Scenario: Long history
 - **WHEN** a household has 100 fill-ups
-- **THEN** the charts show the 20 oldest, not the 20 newest
+- **THEN** the charts show the 20 newest, with the most recent at the right
 
 ### Requirement: Fill-up detail
 `/fill-ups/{id}` SHALL show the fill-up's fields, trip miles and MPG to 1 decimal place, cost per mile to 3, the Paperless and YNAB statuses as badges, the Paperless error and synced time, and the YNAB account and category names. "View Receipt" SHALL download the receipt with the session's token and open it in a new tab. The page SHALL NOT offer delete, Paperless resync or YNAB retry, and SHALL NOT show the YNAB error.
