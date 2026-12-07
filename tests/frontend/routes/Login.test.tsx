@@ -87,6 +87,20 @@ describe("Login", () => {
     });
   });
 
+  it("navigates to '/change-password' when the sign-in response says mustResetPassword", async () => {
+    const user = userEvent.setup();
+    mockLogin.mockResolvedValueOnce({ accessToken: "a", refreshToken: "r", mustResetPassword: true });
+    render(<Login />);
+
+    await user.type(screen.getByLabelText("Email"), "test@example.com");
+    await user.type(screen.getByLabelText("Password"), "password123");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith({ to: "/change-password" });
+    });
+  });
+
   it("displays error message on failed login", async () => {
     const user = userEvent.setup();
     mockLogin.mockRejectedValueOnce(new Error("Invalid credentials"));

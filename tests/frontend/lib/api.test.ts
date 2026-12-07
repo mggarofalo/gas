@@ -175,7 +175,19 @@ describe("mustResetPassword", () => {
     expect(mustResetPassword()).toBe(false);
   });
 
-  it("returns true when JWT has must_reset_password claim", () => {
+  it("returns true when the claim is the string \"true\", as the API writes it", () => {
+    const token = makeJwt({ must_reset_password: "true", exp: 9999999999 });
+    setTokens({ accessToken: token, refreshToken: "ref" });
+    expect(mustResetPassword()).toBe(true);
+  });
+
+  it("returns false when the claim is the string \"false\"", () => {
+    const token = makeJwt({ must_reset_password: "false", exp: 9999999999 });
+    setTokens({ accessToken: token, refreshToken: "ref" });
+    expect(mustResetPassword()).toBe(false);
+  });
+
+  it("returns true when the claim is the boolean true", () => {
     const token = makeJwt({ must_reset_password: true, exp: 9999999999 });
     setTokens({ accessToken: token, refreshToken: "ref" });
     expect(mustResetPassword()).toBe(true);

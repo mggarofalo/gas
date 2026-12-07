@@ -66,10 +66,12 @@ function getTokenClaim<T>(token: string, claim: string): T | null {
   }
 }
 
+/** The API writes this claim as the string "true"/"false"; accept a boolean too. */
 export function mustResetPassword(): boolean {
   const token = getAccessToken();
   if (!token) return false;
-  return getTokenClaim<boolean>(token, "must_reset_password") === true;
+  const claim = getTokenClaim<string | boolean>(token, "must_reset_password");
+  return claim === true || claim === "true";
 }
 
 /** Module-level promise for deduplicating concurrent refresh calls */
