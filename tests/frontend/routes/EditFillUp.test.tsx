@@ -1,0 +1,102 @@
+import type { ReactNode } from "react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ToastProvider } from "@/components/Toast";
+
+const mockApiFetch = vi.fn();
+
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
+  useParams: () => ({ fillUpId: "fill-up-1" }),
+}));
+
+vi.mock("@/lib/api", () => ({
+  apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+}));
+
+const { default: EditFillUp } = await import("@/routes/EditFillUp");
+
+const civic = { id: "vehicle-1", year: 2025, make: "Honda", model: "Civic", notes: null, octaneRating: 87, isActive: true, label: "2025 Honda Civic" };
+const sienna = { id: "vehicle-2", year: 2022, make: "Toyota", model: "Sienna", notes: null, octaneRating: 87, isActive: true, label: "2022 Toyota Sienna" };
+
+const fillUp = {
+  id: "fill-up-1", vehicleId: civic.id, date: "2026-10-10",
+  odometerMiles: 1000, gallons: 12.5, pricePerGallon: 3.2, totalCost: 40,
+  stationName: "Station", notes: null, latitude: null, longitude: null,
+  octaneRating: 87, stationAddress: null, receiptUrl: null,
+};
+
+function renderEdit() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  client.setQueryData(["vehicles"], [civic, sienna]);
+  client.setQueryData(["fill-up", "fill-up-1"], fillUp);
+  return render(
+    <QueryClientProvider client={client}>
+      <ToastProvider>
+        <EditFillUp />
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+}
+
+async function submittedForm(): Promise<FormData> {
+  await waitFor(() =>
+    expect(mockApiFetch).toHaveBeenCalledWith("/api/fill-ups/fill-up-1", expect.objectContaining({ method: "PUT" })),
+  );
+  const call = mockApiFetch.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PUT")!;
+  return (call[1] as RequestInit).body as FormData;
+}
+
+describe("EditFillUp", () => {
+  beforeEach(() => {
+    mockApiFetch.mockReset();
+    mockApiFetch.mockResolvedValue(fillUp);
+  });
+
+  it("sends the chosen vehicle", async () => {
+    const user = userEvent.setup();
+    renderEdit();
+
+    await user.selectOptions(await screen.findByLabelText("Vehicle"), sienna.id);
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    expect((await submittedForm()).get("vehicleId")).toBe(sienna.id);
+  });
+
+  it("leaves total, price and gallons alone when neither total nor price changed", async () => {
+    const user = userEvent.setup();
+    renderEdit();
+
+    const station = await screen.findByLabelText("Station Name");
+    await user.clear(station);
+    await user.type(station, "Other Station");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    const form = await submittedForm();
+    expect(form.get("stationName")).toBe("Other Station");
+    expect(form.has("totalCost")).toBe(false);
+    expect(form.has("pricePerGallon")).toBe(false);
+    expect(form.has("gallons")).toBe(false);
+    expect(screen.getByLabelText("Gallons")).toHaveTextContent("12.500");
+  });
+
+  it("sends the total, price and derived gallons when the price changes", async () => {
+    const user = userEvent.setup();
+    renderEdit();
+
+    const price = await screen.findByLabelText("Price per Gallon");
+    await user.clear(price);
+    await user.type(price, "4000");
+    expect(screen.getByLabelText("Gallons")).toHaveTextContent("10.000");
+    await user.click(screen.getByRole("button", { name: /save/i }));
+
+    const form = await submittedForm();
+    expect(form.get("totalCost")).toBe("40");
+    expect(form.get("pricePerGallon")).toBe("4");
+    expect(form.get("gallons")).toBe("10");
+  });
+});

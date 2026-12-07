@@ -124,12 +124,24 @@ public static class FillUpEndpoints
             return Results.Ok(new { fillUp.YnabSyncStatus, fillUp.YnabTransactionId, fillUp.YnabSyncError });
         });
 
-        group.MapPut("/{id:guid}", async (Guid id, HttpRequest request, IFillUpRepository repo, IReceiptStore receiptStore, ILoggerFactory loggerFactory) =>
+        group.MapPut("/{id:guid}", async (Guid id, HttpRequest request, IFillUpRepository repo, IVehicleRepository vehicleRepo, IReceiptStore receiptStore, ILoggerFactory loggerFactory) =>
         {
             var fillUp = await repo.GetByIdAsync(id);
             if (fillUp is null) return Results.NotFound();
 
             var form = await request.ReadFormAsync();
+
+            if (form.ContainsKey("vehicleId"))
+            {
+                // The vehicle repository only sees the caller's household.
+                var vehicle = Guid.TryParse(form["vehicleId"].ToString(), out var vehicleId)
+                    ? await vehicleRepo.GetByIdAsync(vehicleId)
+                    : null;
+                if (vehicle is null)
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["vehicleId"] = ["Vehicle not found"] });
+                fillUp.VehicleId = vehicle.Id;
+                fillUp.Vehicle = vehicle;
+            }
 
             if (form.ContainsKey("date")) fillUp.Date = DateOnly.Parse(form["date"].ToString());
             if (form.ContainsKey("odometerMiles")) fillUp.OdometerMiles = int.Parse(form["odometerMiles"].ToString());

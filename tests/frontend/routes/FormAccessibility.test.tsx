@@ -47,7 +47,7 @@ function renderForm(children: ReactNode) {
   client.setQueryData(["ynab-categories-cached"], []);
   client.setQueryData(["fill-up", "fill-up-1"], {
     id: "fill-up-1", vehicleId: vehicle.id, date: "2026-10-10",
-    odometerMiles: 1000, gallons: 10, pricePerGallon: 3.5,
+    odometerMiles: 1000, gallons: 10, pricePerGallon: 3.5, totalCost: 35,
     stationName: "Station", notes: null, latitude: null, longitude: null,
     octaneRating: 87, stationAddress: null, receiptUrl: "/receipts/existing.pdf",
   });
