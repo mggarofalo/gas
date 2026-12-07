@@ -9,6 +9,7 @@ import {
   apiFetch,
   login,
   logout,
+  LOGOUT_TIMEOUT_MS,
   refreshAccessToken,
   hasValidAccessToken,
   getTokenExpiry,
@@ -366,6 +367,38 @@ describe("logout", () => {
 
     expect(getAccessToken()).toBeNull();
     expect(getRefreshToken()).toBeNull();
+  });
+
+  it("clears the session after the deadline when the refresh hangs, and a late refresh doesn't restore it", async () => {
+    vi.useFakeTimers();
+    try {
+      const expired = makeJwt({ exp: Math.floor(Date.now() / 1000) - 60 });
+      setTokens({ accessToken: expired, refreshToken: "old-ref" });
+      let finishRefresh: (value: unknown) => void = () => {};
+      globalThis.fetch = vi.fn().mockReturnValue(
+        new Promise((resolve) => {
+          finishRefresh = resolve;
+        }),
+      );
+
+      const done = logout();
+      await vi.advanceTimersByTimeAsync(LOGOUT_TIMEOUT_MS);
+      await done;
+
+      expect(getAccessToken()).toBeNull();
+      expect(getRefreshToken()).toBeNull();
+
+      finishRefresh({
+        ok: true,
+        json: () => Promise.resolve({ accessToken: "late", refreshToken: "late-ref" }),
+      });
+      await vi.runAllTimersAsync();
+
+      expect(getAccessToken()).toBeNull();
+      expect(getRefreshToken()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sends nothing when there is no session", async () => {
