@@ -29,7 +29,7 @@ export default function Login() {
     try {
       const tokens = await login(data.email, data.password);
       setTokens(tokens);
-      if (mustResetPassword()) {
+      if (tokens.mustResetPassword === true || mustResetPassword()) {
         navigate({ to: "/change-password" });
       } else {
         navigate({ to: "/" });
