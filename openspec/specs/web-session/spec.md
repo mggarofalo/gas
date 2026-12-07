@@ -46,7 +46,7 @@ For a non-success response other than 401, the app SHALL raise an error whose me
 - **THEN** the error message is the raw JSON text of the response
 
 ### Requirement: Route guards
-Every page except `/login` and `/change-password` SHALL require a stored access token, or else redirect to `/login`. Those pages SHALL also redirect to `/change-password` when the access token's `must_reset_password` claim is the JSON boolean `true`. `/change-password` SHALL require a stored access token.
+Every page except `/login` and `/change-password` SHALL require a stored access token, or else redirect to `/login`. Those pages SHALL also redirect to `/change-password` when the access token's `must_reset_password` claim is set, meaning the string `"true"` (how the API writes it) or the JSON boolean `true`. `/change-password` SHALL require a stored access token.
 
 #### Scenario: Not signed in
 - **WHEN** a person with no stored token opens `/fill-ups`
@@ -54,14 +54,22 @@ Every page except `/login` and `/change-password` SHALL require a stored access 
 
 #### Scenario: Claim as the API writes it
 - **WHEN** the access token carries `must_reset_password` as the string `"true"`, which is how the API writes it
-- **THEN** the guard does not redirect, because it only matches the boolean `true`
+- **THEN** opening `/fill-ups` redirects to `/change-password`
+
+#### Scenario: Reset not required
+- **WHEN** the access token carries `must_reset_password` as the string `"false"`
+- **THEN** the guard does not redirect to `/change-password`
 
 ### Requirement: Sign-in page
-`/login` SHALL ask for an email (which must look like an email) and a password (required). On success it SHALL store the tokens and go to `/change-password` when the stored token's claim requires a reset, or `/` otherwise. On failure it SHALL show the API's error message above the form. The button SHALL read "Sign in", and "Signing in..." while waiting.
+`/login` SHALL ask for an email (which must look like an email) and a password (required). On success it SHALL store the tokens and go to `/change-password` when the sign-in response's `mustResetPassword` is `true` or the stored token's claim requires a reset, or `/` otherwise. On failure it SHALL show the API's error message above the form. The button SHALL read "Sign in", and "Signing in..." while waiting.
 
 #### Scenario: Wrong password
 - **WHEN** a person signs in with a wrong password
 - **THEN** the page stays on `/login` and shows the raw JSON of the API's problem document, because it has no `message` or `error` field
+
+#### Scenario: First sign-in of the bootstrapped owner
+- **WHEN** the owner signs in with the seeded password and the response has `mustResetPassword: true`
+- **THEN** the page goes to `/change-password`, not `/`
 
 ### Requirement: Change-password page
 `/change-password` SHALL ask for the current password, a new password of at least 8 characters, and a confirmation that matches it ("Passwords do not match" otherwise). On success it SHALL show the toast "Password changed successfully. Please log in again.", clear the session and go to `/login`. The API's 12-character policy SHALL still apply, and its rejection SHALL be shown above the form.
