@@ -5,25 +5,7 @@ import { formatDateOnly } from "@/lib/date";
 import type { FillUp } from "@/lib/types";
 import Spinner from "@/components/Spinner";
 import { useToast } from "@/components/Toast";
-
-function SyncBadge({ status }: { status: string }) {
-  const colors: Record<string, string> = {
-    synced: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
-    pending: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
-    error: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-    "not-configured": "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400",
-    skipped: "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400",
-  };
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-        colors[status] ?? "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
-      }`}
-    >
-      {status}
-    </span>
-  );
-}
+import SyncBadge from "@/components/SyncBadge";
 
 export default function FillUpDetail() {
   const { fillUpId } = useParams({ strict: false }) as { fillUpId: string };
