@@ -54,7 +54,7 @@ Stat cards (total fill-ups, total miles, avg MPG, avg cost) and two time-series 
 
 ### 4. Browse Fill-Up History
 
-Paginated, sortable, filterable list. Desktop table with mobile card layout. Each fill-up shows computed trip miles, MPG, and cost per mile. Sync status badges for Paperless and YNAB with retry actions.
+Paginated, sortable, filterable list. Desktop table with mobile card layout. Each fill-up shows computed trip miles, MPG, and cost per mile. The list flags fill-ups whose YNAB send failed or is pending; the detail page shows the Paperless and YNAB sync badges, the YNAB error and a YNAB retry.
 
 ### 5. YNAB Integration
 

@@ -70,3 +70,40 @@ describe("FillUps date filter", () => {
     expect(params.has("endDate")).toBe(false);
   });
 });
+
+describe("FillUps YNAB status flag", () => {
+  const base = {
+    vehicleId: "v1", vehicleLabel: "2025 Honda Civic", odometerMiles: 1000, gallons: 10,
+    pricePerGallon: 3, totalCost: 30, mpg: null, ynabSyncError: null,
+  };
+
+  beforeEach(() => {
+    mockApiFetch.mockReset();
+    mockApiFetch.mockImplementation((url: string) =>
+      Promise.resolve(
+        url === "/api/vehicles"
+          ? []
+          : {
+              items: [
+                { ...base, id: "a", date: "2026-12-02", stationName: "Failed Station",
+                  ynabSyncStatus: "failed", ynabSyncError: "YNAB API token is invalid or revoked" },
+                { ...base, id: "b", date: "2026-12-01", stationName: "Synced Station", ynabSyncStatus: "synced" },
+              ],
+              page: 1, pageSize: 15, totalCount: 2,
+            },
+      ),
+    );
+  });
+
+  it("flags only the failed fill-up, in the table and the card, with the error as tooltip", async () => {
+    renderFillUps();
+
+    const flags = await screen.findAllByText("YNAB failed");
+    expect(flags).toHaveLength(2); // table row and mobile card
+    for (const flag of flags) {
+      expect(flag).toHaveAttribute("title", "YNAB API token is invalid or revoked");
+    }
+    expect(screen.queryByText(/YNAB synced/)).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "YNAB" })).toBeInTheDocument();
+  });
+});
