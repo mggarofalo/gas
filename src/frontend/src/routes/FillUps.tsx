@@ -6,6 +6,7 @@ import { formatDateOnly } from "@/lib/date";
 import type { FillUpPage, Vehicle } from "@/lib/types";
 import Spinner from "@/components/Spinner";
 import EmptyState from "@/components/EmptyState";
+import YnabStatusFlag from "@/components/YnabStatusFlag";
 
 export default function FillUps() {
   const filterId = useId();
@@ -139,6 +140,7 @@ export default function FillUps() {
                   <th className="p-4 text-right font-medium">$/Gal</th>
                   <th className="p-4 text-right font-medium">Total</th>
                   <th className="p-4 text-right font-medium">MPG</th>
+                  <th className="p-4 font-medium">YNAB</th>
                 </tr>
               </thead>
               <tbody className="text-gray-900 dark:text-gray-100">
@@ -160,6 +162,9 @@ export default function FillUps() {
                     <td className="p-4 text-right">${f.pricePerGallon.toFixed(3)}</td>
                     <td className="p-4 text-right">${f.totalCost.toFixed(2)}</td>
                     <td className="p-4 text-right">{f.mpg?.toFixed(1) ?? "--"}</td>
+                    <td className="p-4">
+                      <YnabStatusFlag status={f.ynabSyncStatus} error={f.ynabSyncError} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -182,6 +187,9 @@ export default function FillUps() {
                     </p>
                     <p className="text-sm text-gray-500 dark:text-gray-400">{f.vehicleLabel}</p>
                     <p className="text-sm text-gray-500 dark:text-gray-400">{f.stationName}</p>
+                    <div className="mt-1 empty:hidden">
+                      <YnabStatusFlag status={f.ynabSyncStatus} error={f.ynabSyncError} />
+                    </div>
                   </div>
                   <div className="text-right">
                     <p className="font-semibold text-gray-900 dark:text-gray-100">${f.totalCost.toFixed(2)}</p>

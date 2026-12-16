@@ -33,12 +33,20 @@ export interface FillUp {
   paperlessSyncedAt: string | null;
   paperlessSyncError: string | null;
   ynabSyncStatus: string;
+  ynabSyncError: string | null;
   ynabAccountId: string | null;
   ynabAccountName: string | null;
   ynabCategoryId: string | null;
   ynabCategoryName: string | null;
   notes: string | null;
   createdAt: string;
+}
+
+/** Response of `POST /api/fill-ups/{id}/ynab-sync`. */
+export interface YnabSyncResult {
+  ynabSyncStatus: string;
+  ynabTransactionId: string | null;
+  ynabSyncError: string | null;
 }
 
 export interface FillUpPage {

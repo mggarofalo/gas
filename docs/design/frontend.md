@@ -19,7 +19,7 @@
 | `/`                    | DashboardPage      | Stats cards + MPG chart + price chart + recent fill-ups |
 | `/fill-ups`            | FillUpsPage        | Paginated, sortable, filterable list       |
 | `/fill-ups/new`        | NewFillUpPage      | Create fill-up form                        |
-| `/fill-ups/:id`        | FillUpDetailPage   | Read-only detail with sync badges          |
+| `/fill-ups/:id`        | FillUpDetailPage   | Detail with sync badges and YNAB retry     |
 | `/fill-ups/:id/edit`   | EditFillUpPage     | Edit fill-up form                          |
 | `/vehicles`            | VehiclesPage       | Inline edit/add/deactivate                 |
 | `/settings/ynab`       | YnabSettingsPage   | Connect YNAB, select plan/account/category |

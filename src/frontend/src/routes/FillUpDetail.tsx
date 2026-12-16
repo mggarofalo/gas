@@ -1,29 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { apiFetch, apiFetchRaw } from "@/lib/api";
 import { formatDateOnly } from "@/lib/date";
-import type { FillUp } from "@/lib/types";
+import type { FillUp, YnabSyncResult } from "@/lib/types";
 import Spinner from "@/components/Spinner";
 import { useToast } from "@/components/Toast";
-
-function SyncBadge({ status }: { status: string }) {
-  const colors: Record<string, string> = {
-    synced: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
-    pending: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
-    error: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-    "not-configured": "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400",
-    skipped: "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400",
-  };
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-        colors[status] ?? "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400"
-      }`}
-    >
-      {status}
-    </span>
-  );
-}
+import SyncBadge from "@/components/SyncBadge";
 
 export default function FillUpDetail() {
   const { fillUpId } = useParams({ strict: false }) as { fillUpId: string };
@@ -32,6 +14,24 @@ export default function FillUpDetail() {
   const { data: fillUp, isLoading } = useQuery({
     queryKey: ["fill-up", fillUpId],
     queryFn: () => apiFetch<FillUp>(`/api/fill-ups/${fillUpId}`),
+  });
+
+  const queryClient = useQueryClient();
+  const ynabRetry = useMutation({
+    mutationFn: () =>
+      apiFetch<YnabSyncResult>(`/api/fill-ups/${fillUpId}/ynab-sync`, { method: "POST" }),
+    onSuccess: (result) => {
+      const { ynabSyncStatus: status, ynabSyncError: error } = result;
+      if (status === "synced") toast("Sent to YNAB", "success");
+      else if (status === "none") toast("YNAB sync is not configured", "info");
+      else toast(error ?? `YNAB sync is ${status}`, "error", 8000);
+    },
+    onError: (err) => toast(err instanceof Error ? err.message : "YNAB sync failed", "error"),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["fill-up", fillUpId] }),
+        queryClient.invalidateQueries({ queryKey: ["fill-ups"] }),
+      ]),
   });
 
   async function handleViewReceipt() {
@@ -139,6 +139,27 @@ export default function FillUpDetail() {
             <span className="text-sm text-gray-600 dark:text-gray-400">YNAB</span>
             <SyncBadge status={fillUp.ynabSyncStatus} />
           </div>
+          {fillUp.ynabSyncError && (
+            <div className="rounded-lg bg-red-50 dark:bg-red-900/30 p-3 text-sm text-red-700 dark:text-red-400">
+              {fillUp.ynabSyncError}
+            </div>
+          )}
+          {(fillUp.ynabSyncStatus === "failed" || fillUp.ynabSyncStatus === "pending") && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => ynabRetry.mutate()}
+                disabled={ynabRetry.isPending}
+                className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50"
+              >
+                {ynabRetry.isPending
+                  ? "Contacting YNAB…"
+                  : fillUp.ynabSyncStatus === "failed"
+                    ? "Retry YNAB Sync"
+                    : "Check YNAB Again"}
+              </button>
+            </div>
+          )}
           {fillUp.ynabAccountName && (
             <div className="flex items-center justify-between">
               <span className="text-sm text-gray-600 dark:text-gray-400">YNAB Account</span>
