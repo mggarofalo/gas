@@ -99,6 +99,24 @@ public class FillUpMappingTests
         };
     }
 
+    [Fact]
+    public void ToDto_YnabSyncError_IsMappedWithStatus()
+    {
+        var f = MakeFillUp();
+        f.YnabSyncStatus = "failed";
+        f.YnabSyncError = "YNAB API token is invalid or revoked";
+        var dto = f.ToDto(tripMiles: null);
+        dto.YnabSyncStatus.Should().Be("failed");
+        dto.YnabSyncError.Should().Be("YNAB API token is invalid or revoked");
+    }
+
+    [Fact]
+    public void ToDto_YnabSyncError_NullWhenNoError()
+    {
+        var dto = MakeFillUp().ToDto(tripMiles: null);
+        dto.YnabSyncError.Should().BeNull();
+    }
+
     // --- MPG computation ---
 
     [Fact]

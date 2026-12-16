@@ -22,6 +22,7 @@ public record FillUpDto(
     string? PaperlessSyncedAt,
     string? PaperlessSyncError,
     string YnabSyncStatus,
+    string? YnabSyncError,
     string? YnabAccountId,
     string? YnabAccountName,
     string? YnabCategoryId,
