@@ -1,5 +1,6 @@
 # Stage 1: Build React SPA
-FROM node:22-alpine AS client-build
+# Static assets only: build natively, never under QEMU emulation.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS client-build
 WORKDIR /app/client
 
 COPY src/frontend/package.json src/frontend/package-lock.json ./
