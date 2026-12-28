@@ -98,6 +98,10 @@ The behaviour is specified in `openspec/specs/web-async-feedback`. The pieces:
   refresh leaves the data on screen. A page with two required queries passes
   the first that has no data. The empty state is only for data that arrived
   empty.
+- **Paging and filtering** on the fill-up list and the imports page use
+  `placeholderData: keepPreviousData`: the rows on screen stay, dimmed, in a
+  region marked `aria-busy`, until the new ones replace them. The page
+  indicator is a polite live region ("Page 2 of 5").
 
 ## Dashboard
 

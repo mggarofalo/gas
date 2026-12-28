@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { apiFetch } from "@/lib/api";
 import { queryKeys } from "@/lib/queryKeys";
@@ -35,9 +35,11 @@ export default function FillUps() {
   const fillUpsQuery = useQuery({
     queryKey: queryKeys.fillUpPage(page, vehicleId, dateFrom, dateTo),
     queryFn: () => apiFetch<FillUpPage>(`/api/fill-ups?${params}`),
+    // Keep the rows on screen while another page or filter loads.
+    placeholderData: keepPreviousData,
   });
 
-  const { data } = fillUpsQuery;
+  const { data, isPlaceholderData } = fillUpsQuery;
 
   const totalPages = data ? Math.ceil(data.totalCount / pageSize) : 0;
 
@@ -130,80 +132,86 @@ export default function FillUps() {
         />
       ) : (
         <>
-          {/* Desktop table */}
-          <div className="hidden overflow-x-auto rounded-xl bg-white dark:bg-gray-800 shadow-sm dark:shadow-gray-900/30 md:block">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-200 dark:border-gray-700 text-left text-gray-500 dark:text-gray-400">
-                  <th className="p-4 font-medium">Date</th>
-                  <th className="p-4 font-medium">Vehicle</th>
-                  <th className="p-4 font-medium">Station</th>
-                  <th className="p-4 text-right font-medium">Odometer</th>
-                  <th className="p-4 text-right font-medium">Gallons</th>
-                  <th className="p-4 text-right font-medium">$/Gal</th>
-                  <th className="p-4 text-right font-medium">Total</th>
-                  <th className="p-4 text-right font-medium">MPG</th>
-                  <th className="p-4 font-medium">YNAB</th>
-                </tr>
-              </thead>
-              <tbody className="text-gray-900 dark:text-gray-100">
-                {data.items.map((f) => (
-                  <tr key={f.id} className="border-b border-gray-200 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                    <td className="p-4">
-                      <Link
-                        to="/fill-ups/$fillUpId"
-                        params={{ fillUpId: f.id }}
-                        className="text-blue-600 hover:underline dark:text-blue-400"
-                      >
-                        {formatDateOnly(f.date)}
-                      </Link>
-                    </td>
-                    <td className="p-4">{f.vehicleLabel}</td>
-                    <td className="max-w-[200px] truncate p-4">{f.stationName}</td>
-                    <td className="p-4 text-right">{f.odometerMiles.toLocaleString()}</td>
-                    <td className="p-4 text-right">{f.gallons.toFixed(3)}</td>
-                    <td className="p-4 text-right">${f.pricePerGallon.toFixed(3)}</td>
-                    <td className="p-4 text-right">${f.totalCost.toFixed(2)}</td>
-                    <td className="p-4 text-right">{f.mpg?.toFixed(1) ?? "--"}</td>
-                    <td className="p-4">
-                      <YnabStatusFlag status={f.ynabSyncStatus} error={f.ynabSyncError} />
-                    </td>
+          {/* The rows of the previous page stay, dimmed, while the next loads. */}
+          <div
+            aria-busy={isPlaceholderData}
+            className={`transition-opacity ${isPlaceholderData ? "opacity-50" : ""}`}
+          >
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto rounded-xl bg-white dark:bg-gray-800 shadow-sm dark:shadow-gray-900/30 md:block">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-gray-200 dark:border-gray-700 text-left text-gray-500 dark:text-gray-400">
+                    <th className="p-4 font-medium">Date</th>
+                    <th className="p-4 font-medium">Vehicle</th>
+                    <th className="p-4 font-medium">Station</th>
+                    <th className="p-4 text-right font-medium">Odometer</th>
+                    <th className="p-4 text-right font-medium">Gallons</th>
+                    <th className="p-4 text-right font-medium">$/Gal</th>
+                    <th className="p-4 text-right font-medium">Total</th>
+                    <th className="p-4 text-right font-medium">MPG</th>
+                    <th className="p-4 font-medium">YNAB</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="text-gray-900 dark:text-gray-100">
+                  {data.items.map((f) => (
+                    <tr key={f.id} className="border-b border-gray-200 dark:border-gray-700 last:border-0 hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                      <td className="p-4">
+                        <Link
+                          to="/fill-ups/$fillUpId"
+                          params={{ fillUpId: f.id }}
+                          className="text-blue-600 hover:underline dark:text-blue-400"
+                        >
+                          {formatDateOnly(f.date)}
+                        </Link>
+                      </td>
+                      <td className="p-4">{f.vehicleLabel}</td>
+                      <td className="max-w-[200px] truncate p-4">{f.stationName}</td>
+                      <td className="p-4 text-right">{f.odometerMiles.toLocaleString()}</td>
+                      <td className="p-4 text-right">{f.gallons.toFixed(3)}</td>
+                      <td className="p-4 text-right">${f.pricePerGallon.toFixed(3)}</td>
+                      <td className="p-4 text-right">${f.totalCost.toFixed(2)}</td>
+                      <td className="p-4 text-right">{f.mpg?.toFixed(1) ?? "--"}</td>
+                      <td className="p-4">
+                        <YnabStatusFlag status={f.ynabSyncStatus} error={f.ynabSyncError} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-          {/* Mobile cards */}
-          <div className="space-y-3 md:hidden">
-            {data.items.map((f) => (
-              <Link
-                key={f.id}
-                to="/fill-ups/$fillUpId"
-                params={{ fillUpId: f.id }}
-                className="block rounded-xl bg-white dark:bg-gray-800 p-4 shadow-sm dark:shadow-gray-900/30"
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="font-medium text-gray-900 dark:text-gray-100">
-                      {formatDateOnly(f.date)}
-                    </p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">{f.vehicleLabel}</p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">{f.stationName}</p>
-                    <div className="mt-1 empty:hidden">
-                      <YnabStatusFlag status={f.ynabSyncStatus} error={f.ynabSyncError} />
+            {/* Mobile cards */}
+            <div className="space-y-3 md:hidden">
+              {data.items.map((f) => (
+                <Link
+                  key={f.id}
+                  to="/fill-ups/$fillUpId"
+                  params={{ fillUpId: f.id }}
+                  className="block rounded-xl bg-white dark:bg-gray-800 p-4 shadow-sm dark:shadow-gray-900/30"
+                >
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="font-medium text-gray-900 dark:text-gray-100">
+                        {formatDateOnly(f.date)}
+                      </p>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">{f.vehicleLabel}</p>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">{f.stationName}</p>
+                      <div className="mt-1 empty:hidden">
+                        <YnabStatusFlag status={f.ynabSyncStatus} error={f.ynabSyncError} />
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-semibold text-gray-900 dark:text-gray-100">${f.totalCost.toFixed(2)}</p>
+                      <p className="text-sm text-gray-500 dark:text-gray-400">{f.gallons.toFixed(3)} gal</p>
+                      {f.mpg && (
+                        <p className="text-sm text-gray-500 dark:text-gray-400">{f.mpg.toFixed(1)} mpg</p>
+                      )}
                     </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-semibold text-gray-900 dark:text-gray-100">${f.totalCost.toFixed(2)}</p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">{f.gallons.toFixed(3)} gal</p>
-                    {f.mpg && (
-                      <p className="text-sm text-gray-500 dark:text-gray-400">{f.mpg.toFixed(1)} mpg</p>
-                    )}
-                  </div>
-                </div>
-              </Link>
-            ))}
+                </Link>
+              ))}
+            </div>
           </div>
 
           {/* Pagination */}
@@ -220,8 +228,16 @@ export default function FillUps() {
                 >
                   Previous
                 </button>
-                <span className="flex items-center px-3 text-sm text-gray-500 dark:text-gray-400">
-                  {page} / {totalPages}
+                <span
+                  aria-live="polite"
+                  className="flex items-center px-3 text-sm text-gray-500 dark:text-gray-400"
+                >
+                  <span className="sr-only">
+                    Page {page} of {totalPages}
+                  </span>
+                  <span aria-hidden="true">
+                    {page} / {totalPages}
+                  </span>
                 </span>
                 <button
                   disabled={page >= totalPages}
