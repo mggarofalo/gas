@@ -237,8 +237,7 @@ export default function NewFillUp() {
           onFailure: (err) => {
             toast(
               `Receipt upload failed: ${err.message}. You can re-attach it from the fill-up's edit page.`,
-              "error",
-              10000
+              "error"
             );
           },
         });
@@ -253,8 +252,7 @@ export default function NewFillUp() {
       } else if (ynabSyncStatus === "failed") {
         toast(
           `YNAB sync failed: ${ynabSyncError ?? "unknown error"}. Retry from the fill-up's page.`,
-          "error",
-          10000
+          "error"
         );
       } else if (ynabSyncStatus === "pending") {
         toast(

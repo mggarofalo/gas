@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { findPageAlert, queryPageAlert } from "../pageAlert";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/components/Toast";
 
@@ -142,7 +143,7 @@ describe("EditFillUp", () => {
     await user.type(station, "Other Station");
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
-    const alert = await screen.findByRole("alert");
+    const alert = await findPageAlert();
     expect(alert).toHaveTextContent("Odometer must be greater than the previous fill-up");
     expect(alert).toHaveFocus();
     expect(alert.closest("form")).not.toBeNull();
@@ -160,11 +161,11 @@ describe("EditFillUp", () => {
 
     await screen.findByLabelText("Station Name");
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
-    await screen.findByRole("alert");
+    await findPageAlert();
     await user.click(screen.getByRole("button", { name: "Save Changes" }));
 
     expect(await screen.findByRole("button", { name: "Saving..." })).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(queryPageAlert()).toBeNull();
   });
 });
 
@@ -193,7 +194,7 @@ describe("EditFillUp load states", () => {
     );
     renderEmpty();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Database is unavailable");
+    expect(await findPageAlert()).toHaveTextContent("Database is unavailable");
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryByText("Fill-up not found.")).not.toBeInTheDocument();
   });
@@ -205,7 +206,7 @@ describe("EditFillUp load states", () => {
     );
     renderEmpty();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Fill-up not found.");
+    expect(await findPageAlert()).toHaveTextContent("Fill-up not found.");
   });
 
   it("shows the error panel instead of the form when the vehicles fail to load", async () => {
@@ -217,7 +218,7 @@ describe("EditFillUp load states", () => {
     );
     renderEmpty();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Database is unavailable");
+    expect(await findPageAlert()).toHaveTextContent("Database is unavailable");
     expect(screen.queryByRole("button", { name: "Save Changes" })).not.toBeInTheDocument();
   });
 });

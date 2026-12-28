@@ -45,9 +45,10 @@ describe("Toast", () => {
     );
 
     await user.click(screen.getByText("Show Success"));
-    const toast = screen.getByRole("status");
-    expect(toast).toHaveTextContent("Success!");
+    const toast = screen.getByText("Success!").parentElement!;
     expect(toast.className).toContain("bg-green-700");
+    expect(screen.getByRole("status")).toContainElement(toast);
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
   });
 
   it("applies correct color for error toasts", async () => {
@@ -59,9 +60,10 @@ describe("Toast", () => {
     );
 
     await user.click(screen.getByText("Show Error"));
-    const toast = screen.getByRole("alert");
-    expect(toast).toHaveTextContent("Error!");
+    const toast = screen.getByText("Error!").parentElement!;
     expect(toast.className).toContain("bg-red-700");
+    expect(screen.getByRole("alert")).toContainElement(toast);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
   it("dismisses toast on close button click", async () => {
@@ -96,7 +98,7 @@ describe("Toast", () => {
     expect(dismiss).toHaveFocus();
     expect(dismiss).toHaveAttribute("type", "button");
     await user.keyboard("{Enter}");
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByText("Hello")).not.toBeInTheDocument();
   });
 
   it("auto-dismisses after 4 seconds", () => {
@@ -120,5 +122,74 @@ describe("Toast", () => {
 
     expect(queryByText("Hello")).not.toBeInTheDocument();
     vi.useRealTimers();
+  });
+
+  it("has both live regions on the page before any toast, so additions are announced", () => {
+    render(
+      <ToastProvider>
+        <TestConsumer />
+      </ToastProvider>,
+    );
+
+    for (const role of ["status", "alert"]) {
+      const region = screen.getByRole(role);
+      expect(region).toBeEmptyDOMElement();
+      expect(region).toHaveAttribute("aria-atomic", "false");
+    }
+  });
+
+  it("keeps the regions on the page after the last toast is dismissed", async () => {
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <TestConsumer />
+      </ToastProvider>,
+    );
+    const alertRegion = screen.getByRole("alert");
+
+    await user.click(screen.getByText("Show Error"));
+    await user.click(screen.getByRole("button", { name: "Dismiss notification" }));
+
+    expect(screen.queryByText("Error!")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBe(alertRegion);
+    expect(alertRegion).toBeEmptyDOMElement();
+  });
+
+  it("keeps an error toast until it is dismissed", () => {
+    vi.useFakeTimers();
+    try {
+      const { getByText, queryByText } = render(
+        <ToastProvider>
+          <TestConsumer />
+        </ToastProvider>,
+      );
+
+      act(() => {
+        getByText("Show Error").click();
+        getByText("Show Success").click();
+      });
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+
+      expect(getByText("Error!")).toBeInTheDocument();
+      expect(queryByText("Success!")).not.toBeInTheDocument();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sits under the header on a phone and bottom right from sm up, inside the safe area", () => {
+    render(
+      <ToastProvider>
+        <TestConsumer />
+      </ToastProvider>,
+    );
+
+    const container = screen.getByRole("status").parentElement!;
+    expect(container.className).toContain("top-[calc(env(safe-area-inset-top)+4.5rem)]");
+    expect(container.className).toContain("sm:top-auto");
+    expect(container.className).toContain("sm:bottom-[calc(env(safe-area-inset-bottom)+1rem)]");
   });
 });

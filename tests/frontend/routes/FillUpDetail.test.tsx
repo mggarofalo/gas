@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { findPageAlert } from "../pageAlert";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { ToastProvider } from "@/components/Toast";
@@ -172,7 +173,7 @@ describe("FillUpDetail load states", () => {
     mockApiFetch.mockRejectedValue(new ApiError("Database is unavailable", 500));
     renderDetail();
 
-    const alert = await screen.findByRole("alert");
+    const alert = await findPageAlert();
     expect(alert).toHaveTextContent("Database is unavailable");
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryByText("Fill-up not found.")).not.toBeInTheDocument();
@@ -194,7 +195,7 @@ describe("FillUpDetail load states", () => {
     mockApiFetch.mockRejectedValue(new ApiError("", 404));
     renderDetail();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Fill-up not found.");
+    expect(await findPageAlert()).toHaveTextContent("Fill-up not found.");
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 });
