@@ -3,7 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, errorMessage } from "@/lib/api";
+import { invalidateFillUpData, queryKeys } from "@/lib/queryKeys";
 import { formatDateOnly } from "@/lib/date";
 import type { YnabImportPage, YnabImport, Vehicle } from "@/lib/types";
 import { useToast } from "@/components/Toast";
@@ -36,12 +37,12 @@ export default function YnabImports() {
   });
 
   const { data: vehicles } = useQuery({
-    queryKey: ["vehicles"],
+    queryKey: queryKeys.vehicles,
     queryFn: () => apiFetch<Vehicle[]>("/api/vehicles"),
   });
 
   const { data, isLoading } = useQuery({
-    queryKey: ["ynab-imports", page, statusFilter],
+    queryKey: queryKeys.ynabImportPage(page, statusFilter),
     queryFn: () => apiFetch<YnabImportPage>(`/api/ynab/imports?${params}`),
   });
 
@@ -49,13 +50,12 @@ export default function YnabImports() {
     mutationFn: (id: string) =>
       apiFetch(`/api/ynab/imports/${id}/approve`, { method: "POST" }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["ynab-imports"] });
-      queryClient.invalidateQueries({ queryKey: ["fill-ups"] });
-      queryClient.invalidateQueries({ queryKey: ["stats"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ynabImports });
+      invalidateFillUpData(queryClient);
       toast("Import approved and fill-up created", "success");
     },
     onError: (err) => {
-      toast(err instanceof Error ? err.message : "Failed to approve", "error");
+      toast(errorMessage(err, "Failed to approve"), "error");
     },
   });
 
@@ -63,11 +63,11 @@ export default function YnabImports() {
     mutationFn: (id: string) =>
       apiFetch(`/api/ynab/imports/${id}`, { method: "DELETE" }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["ynab-imports"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ynabImports });
       toast("Import dismissed", "success");
     },
     onError: (err) => {
-      toast(err instanceof Error ? err.message : "Failed to dismiss", "error");
+      toast(errorMessage(err, "Failed to dismiss"), "error");
     },
   });
 
@@ -84,23 +84,23 @@ export default function YnabImports() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["ynab-imports"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ynabImports });
       toast("Import updated", "success");
       setEditingId(null);
     },
     onError: (err) => {
-      toast(err instanceof Error ? err.message : "Failed to update", "error");
+      toast(errorMessage(err, "Failed to update"), "error");
     },
   });
 
   const syncMutation = useMutation({
     mutationFn: () => apiFetch("/api/ynab/imports/pull", { method: "POST" }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["ynab-imports"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ynabImports });
       toast("Sync started", "success");
     },
     onError: (err) => {
-      toast(err instanceof Error ? err.message : "Sync failed", "error");
+      toast(errorMessage(err, "Sync failed"), "error");
     },
   });
 

@@ -13,6 +13,9 @@ import {
   refreshAccessToken,
   hasValidAccessToken,
   getTokenExpiry,
+  ApiError,
+  errorMessage,
+  isTransient,
 } from "@/lib/api";
 
 // Helper: build a minimal JWT with given payload
@@ -419,5 +422,45 @@ describe("logout", () => {
     await logout();
 
     expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+});
+
+// --- Error classification ---
+
+describe("errorMessage", () => {
+  it("uses the server's message from an ApiError", () => {
+    expect(errorMessage(new ApiError("Odometer too low", 400), "Failed")).toBe(
+      "Odometer too low"
+    );
+  });
+
+  it("maps a fetch network failure to the unreachable message", () => {
+    expect(errorMessage(new TypeError("Failed to fetch"), "Failed")).toBe(
+      "Couldn't reach the server"
+    );
+  });
+
+  it("uses the fallback for an empty message", () => {
+    expect(errorMessage(new ApiError("", 500), "Failed to save")).toBe(
+      "Failed to save"
+    );
+  });
+
+  it("uses the fallback for a value that is not an Error", () => {
+    expect(errorMessage("boom", "Failed to save")).toBe("Failed to save");
+  });
+});
+
+describe("isTransient", () => {
+  it.each([500, 502, 503, 408, 429])("treats %i as transient", (status) => {
+    expect(isTransient(new ApiError("x", status))).toBe(true);
+  });
+
+  it.each([400, 401, 403, 404, 409, 422])("treats %i as permanent", (status) => {
+    expect(isTransient(new ApiError("x", status))).toBe(false);
+  });
+
+  it("treats a network failure as transient", () => {
+    expect(isTransient(new TypeError("Failed to fetch"))).toBe(true);
   });
 });

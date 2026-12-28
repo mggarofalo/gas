@@ -3,7 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, errorMessage } from "@/lib/api";
+import { queryKeys } from "@/lib/queryKeys";
 import type { YnabConfig, YnabPlan, YnabAccount, YnabCategory } from "@/lib/types";
 import { useToast } from "@/components/Toast";
 import Spinner from "@/components/Spinner";
@@ -28,12 +29,12 @@ export default function YnabSettings() {
   const [showTokenForm, setShowTokenForm] = useState(false);
 
   const { data: config, isLoading } = useQuery({
-    queryKey: ["ynab-config"],
+    queryKey: queryKeys.ynabConfig,
     queryFn: () => apiFetch<YnabConfig>("/api/settings/ynab"),
   });
 
   const { data: plans } = useQuery({
-    queryKey: ["ynab-plans"],
+    queryKey: queryKeys.ynabPlans,
     queryFn: () => apiFetch<YnabPlan[]>("/api/ynab/plans"),
     enabled: config?.configured === true,
   });
@@ -53,14 +54,14 @@ export default function YnabSettings() {
   const activePlanId = watchedPlanId || config?.planId;
 
   const { data: accounts } = useQuery({
-    queryKey: ["ynab-accounts", activePlanId],
+    queryKey: queryKeys.ynabAccountsFor(activePlanId),
     queryFn: () =>
       apiFetch<YnabAccount[]>(`/api/ynab/plans/${activePlanId}/accounts`),
     enabled: config?.configured === true && !!activePlanId,
   });
 
   const { data: categories } = useQuery({
-    queryKey: ["ynab-categories", activePlanId],
+    queryKey: queryKeys.ynabCategoriesFor(activePlanId),
     queryFn: () =>
       apiFetch<YnabCategory[]>(`/api/ynab/plans/${activePlanId}/categories`),
     enabled: config?.configured === true && !!activePlanId,
@@ -78,16 +79,16 @@ export default function YnabSettings() {
         body: JSON.stringify(data),
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["ynab-config"] });
-      queryClient.invalidateQueries({ queryKey: ["ynab-plans"] });
-      queryClient.invalidateQueries({ queryKey: ["ynab-accounts"] });
-      queryClient.invalidateQueries({ queryKey: ["ynab-categories"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ynabConfig });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ynabPlans });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ynabAccounts });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ynabCategories });
       toast("YNAB token saved", "success");
       setShowTokenForm(false);
       tokenForm.reset();
     },
     onError: (err) => {
-      toast(err instanceof Error ? err.message : "Failed to save token", "error");
+      toast(errorMessage(err, "Failed to save token"), "error");
     },
   });
 
@@ -122,11 +123,11 @@ export default function YnabSettings() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["ynab-config"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.ynabConfig });
       toast("YNAB settings saved", "success");
     },
     onError: (err) => {
-      toast(err instanceof Error ? err.message : "Failed to save settings", "error");
+      toast(errorMessage(err, "Failed to save settings"), "error");
     },
   });
 
@@ -136,7 +137,7 @@ export default function YnabSettings() {
       toast("YNAB import pull started", "success");
     },
     onError: (err) => {
-      toast(err instanceof Error ? err.message : "Pull failed", "error");
+      toast(errorMessage(err, "Pull failed"), "error");
     },
   });
 

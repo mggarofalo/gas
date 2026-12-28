@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { apiFetch, apiFetchRaw } from "@/lib/api";
+import { apiFetch, apiFetchRaw, errorMessage } from "@/lib/api";
+import { invalidateFillUpData, queryKeys } from "@/lib/queryKeys";
 import { formatDateOnly } from "@/lib/date";
 import type { FillUp, YnabSyncResult } from "@/lib/types";
 import Spinner from "@/components/Spinner";
@@ -12,7 +13,7 @@ export default function FillUpDetail() {
   const { toast } = useToast();
 
   const { data: fillUp, isLoading } = useQuery({
-    queryKey: ["fill-up", fillUpId],
+    queryKey: queryKeys.fillUp(fillUpId),
     queryFn: () => apiFetch<FillUp>(`/api/fill-ups/${fillUpId}`),
   });
 
@@ -26,12 +27,8 @@ export default function FillUpDetail() {
       else if (status === "none") toast("YNAB sync is not configured", "info");
       else toast(error ?? `YNAB sync is ${status}`, "error", 8000);
     },
-    onError: (err) => toast(err instanceof Error ? err.message : "YNAB sync failed", "error"),
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["fill-up", fillUpId] }),
-        queryClient.invalidateQueries({ queryKey: ["fill-ups"] }),
-      ]),
+    onError: (err) => toast(errorMessage(err, "YNAB sync failed"), "error"),
+    onSettled: () => invalidateFillUpData(queryClient, fillUpId),
   });
 
   async function handleViewReceipt() {
@@ -50,7 +47,7 @@ export default function FillUpDetail() {
       }
     } catch (err) {
       tab?.close();
-      toast(err instanceof Error ? err.message : "Failed to load receipt", "error");
+      toast(errorMessage(err, "Failed to load receipt"), "error");
     }
   }
 

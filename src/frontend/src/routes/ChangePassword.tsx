@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { apiFetch, clearTokens } from "@/lib/api";
+import { apiFetch, clearTokens, errorMessage } from "@/lib/api";
 import { useToast } from "@/components/Toast";
 
 const changePasswordSchema = z
@@ -46,7 +46,7 @@ export default function ChangePassword() {
       clearTokens();
       navigate({ to: "/login" });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to change password");
+      setError(errorMessage(err, "Failed to change password"));
     }
   }
 

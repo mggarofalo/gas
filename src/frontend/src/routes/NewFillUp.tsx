@@ -4,7 +4,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, errorMessage } from "@/lib/api";
+import { invalidateFillUpData, queryKeys } from "@/lib/queryKeys";
 import { todayLocalIso } from "@/lib/date";
 import type {
   Vehicle,
@@ -88,18 +89,18 @@ export default function NewFillUp() {
   });
 
   const { data: vehicles } = useQuery({
-    queryKey: ["vehicles"],
+    queryKey: queryKeys.vehicles,
     queryFn: () => apiFetch<Vehicle[]>("/api/vehicles"),
   });
 
   // YNAB config + cached accounts/categories for the picker
   const { data: ynabConfig } = useQuery({
-    queryKey: ["ynab-config"],
+    queryKey: queryKeys.ynabConfig,
     queryFn: () => apiFetch<YnabConfig>("/api/settings/ynab"),
   });
 
   const { data: ynabAccounts } = useQuery({
-    queryKey: ["ynab-accounts-cached"],
+    queryKey: queryKeys.ynabAccountsCached,
     queryFn: async () => {
       const cached = await apiFetch<CachedAccount[]>("/api/ynab/accounts/cached");
       return cached.map((a): YnabAccount => ({
@@ -113,7 +114,7 @@ export default function NewFillUp() {
   });
 
   const { data: ynabCategories } = useQuery({
-    queryKey: ["ynab-categories-cached"],
+    queryKey: queryKeys.ynabCategoriesCached,
     queryFn: async () => {
       const cached = await apiFetch<CachedCategory[]>("/api/ynab/categories/cached");
       return cached.map((c): YnabCategory => ({
@@ -145,7 +146,7 @@ export default function NewFillUp() {
 
   // Station suggestions
   const { data: stationSuggestions } = useQuery({
-    queryKey: ["station-suggestions", stationQuery],
+    queryKey: queryKeys.stationSuggestions(stationQuery),
     queryFn: () =>
       apiFetch<StationSuggestion[]>(
         `/api/stations/search?q=${encodeURIComponent(stationQuery)}`
@@ -155,7 +156,7 @@ export default function NewFillUp() {
 
   // Nearby stations
   const { data: nearbyStations } = useQuery({
-    queryKey: ["nearby-stations", latitude, longitude],
+    queryKey: queryKeys.nearbyStations(latitude, longitude),
     queryFn: () =>
       apiFetch<NearbyStation[]>(
         `/api/locations/nearby?lat=${latitude}&lng=${longitude}`
@@ -218,15 +219,13 @@ export default function NewFillUp() {
       });
     },
     onSuccess: (created) => {
-      queryClient.invalidateQueries({ queryKey: ["fill-ups"] });
-      queryClient.invalidateQueries({ queryKey: ["stats"] });
+      invalidateFillUpData(queryClient);
 
       if (receiptFile) {
         toast("Fill-up saved — uploading receipt in background", "success");
         uploadReceiptInBackground(created.id, receiptFile, {
           onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["fill-ups"] });
-            queryClient.invalidateQueries({ queryKey: ["fill-up", created.id] });
+            invalidateFillUpData(queryClient, created.id);
             toast("Receipt uploaded", "success");
           },
           onFailure: (err) => {
@@ -245,7 +244,7 @@ export default function NewFillUp() {
     },
     onError: (err) => {
       toast(
-        err instanceof Error ? err.message : "Failed to create fill-up",
+        errorMessage(err, "Failed to create fill-up"),
         "error"
       );
     },

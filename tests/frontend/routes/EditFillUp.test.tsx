@@ -12,7 +12,8 @@ vi.mock("@tanstack/react-router", () => ({
   useParams: () => ({ fillUpId: "fill-up-1" }),
 }));
 
-vi.mock("@/lib/api", () => ({
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
   apiFetch: (...args: unknown[]) => mockApiFetch(...args),
 }));
 

@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { apiFetch } from "@/lib/api";
+import { queryKeys } from "@/lib/queryKeys";
 import { formatDateOnly } from "@/lib/date";
 import type { FillUpPage, Vehicle } from "@/lib/types";
 import Spinner from "@/components/Spinner";
@@ -27,12 +28,12 @@ export default function FillUps() {
   if (dateTo) params.set("endDate", dateTo);
 
   const { data: vehicles } = useQuery({
-    queryKey: ["vehicles"],
+    queryKey: queryKeys.vehicles,
     queryFn: () => apiFetch<Vehicle[]>("/api/vehicles"),
   });
 
   const { data, isLoading } = useQuery({
-    queryKey: ["fill-ups", page, vehicleId, dateFrom, dateTo],
+    queryKey: queryKeys.fillUpPage(page, vehicleId, dateFrom, dateTo),
     queryFn: () => apiFetch<FillUpPage>(`/api/fill-ups?${params}`),
   });
 

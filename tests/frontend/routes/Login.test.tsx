@@ -15,7 +15,8 @@ const mockLogin = vi.fn();
 const mockSetTokens = vi.fn();
 const mockMustResetPassword = vi.fn().mockReturnValue(false);
 
-vi.mock("@/lib/api", () => ({
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
   login: (...args: unknown[]) => mockLogin(...args),
   setTokens: (...args: unknown[]) => mockSetTokens(...args),
   mustResetPassword: () => mockMustResetPassword(),

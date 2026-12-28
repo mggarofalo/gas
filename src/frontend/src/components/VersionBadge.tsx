@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
+import { queryKeys } from "@/lib/queryKeys";
 
 interface HealthInfo {
   status: string;
@@ -10,7 +11,7 @@ interface HealthInfo {
 /** Running app version, sourced from /health (build-arg injected; "dev" locally). */
 export default function VersionBadge() {
   const { data } = useQuery({
-    queryKey: ["health-version"],
+    queryKey: queryKeys.healthVersion,
     queryFn: () => apiFetch<HealthInfo>("/health"),
     staleTime: Infinity,
     retry: false,
