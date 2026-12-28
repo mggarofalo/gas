@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, MouseEvent } from "react";
+import Spinner from "@/components/Spinner";
 
 const VARIANTS = {
   primary:
@@ -31,7 +32,17 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   pendingLabel?: string;
 }
 
-/** A button for an action that can be pending. Static buttons don't need it. */
+function ignoreClick(e: MouseEvent) {
+  // Also stops a submit button from submitting its form.
+  e.preventDefault();
+}
+
+/**
+ * A button for an action that can be pending. Static buttons don't need it.
+ *
+ * While pending it shows a spinner and the pending label and ignores clicks,
+ * but it is `aria-disabled`, not `disabled`, so it keeps keyboard focus.
+ */
 export default function Button({
   variant = "primary",
   size = "md",
@@ -40,16 +51,20 @@ export default function Button({
   type = "button",
   disabled,
   className = "",
+  onClick,
   children,
   ...rest
 }: ButtonProps) {
   return (
     <button
       type={type}
-      disabled={disabled || pending}
-      className={`inline-flex items-center justify-center gap-2 text-sm font-medium disabled:opacity-50 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      disabled={disabled}
+      aria-disabled={pending || undefined}
+      onClick={pending ? ignoreClick : onClick}
+      className={`inline-flex items-center justify-center gap-2 text-sm font-medium disabled:opacity-50 aria-disabled:cursor-progress ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
       {...rest}
     >
+      {pending && <Spinner size="sm" label={null} />}
       {pending && pendingLabel ? pendingLabel : children}
     </button>
   );

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { apiFetch, clearTokens, errorMessage } from "@/lib/api";
 import Button from "@/components/Button";
+import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
 
 const changePasswordSchema = z
@@ -65,7 +66,9 @@ export default function ChangePassword() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form
+            // A second submit while the first is running is dropped.
+            onSubmit={isSubmitting ? (e) => e.preventDefault() : handleSubmit(onSubmit)} className="space-y-4">
             <div>
               <label htmlFor="currentPassword" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Current Password
@@ -114,15 +117,18 @@ export default function ChangePassword() {
               )}
             </div>
 
-            <Button
-              type="submit"
-              size="lg"
-              pending={isSubmitting}
-              pendingLabel="Changing..."
-              className="w-full focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 focus:outline-none"
-            >
-              Change Password
-            </Button>
+            <div>
+              <Button
+                type="submit"
+                size="lg"
+                pending={isSubmitting}
+                pendingLabel="Changing..."
+                className="w-full focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 focus:outline-none"
+              >
+                Change Password
+              </Button>
+              <SlowPendingNotice pending={isSubmitting} label="Still changing…" className="text-center" />
+            </div>
           </form>
         </div>
       </div>

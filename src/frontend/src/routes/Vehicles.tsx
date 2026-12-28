@@ -5,8 +5,10 @@ import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { apiFetch, errorMessage } from "@/lib/api";
 import { queryKeys } from "@/lib/queryKeys";
+import { usePendingVariables } from "@/lib/usePendingVariables";
 import type { Vehicle } from "@/lib/types";
 import Button from "@/components/Button";
+import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
 import Spinner from "@/components/Spinner";
 import EmptyState from "@/components/EmptyState";
@@ -20,6 +22,9 @@ const vehicleSchema = z.object({
 });
 
 type VehicleFormData = z.infer<typeof vehicleSchema>;
+
+const DEACTIVATE_KEY = ["vehicle-deactivate"];
+const REACTIVATE_KEY = ["vehicle-reactivate"];
 
 export default function Vehicles() {
   const queryClient = useQueryClient();
@@ -65,11 +70,13 @@ export default function Vehicles() {
   });
 
   const deactivateMutation = useMutation({
+    mutationKey: DEACTIVATE_KEY,
     mutationFn: (id: string) =>
       apiFetch(`/api/vehicles/${id}`, { method: "DELETE" }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.vehicles });
       toast("Vehicle deactivated", "success");
+      // Returned so the row stays pending until the list has reloaded.
+      return queryClient.invalidateQueries({ queryKey: queryKeys.vehicles });
     },
     onError: (err) => {
       toast(errorMessage(err, "Failed to deactivate vehicle"), "error");
@@ -77,16 +84,20 @@ export default function Vehicles() {
   });
 
   const reactivateMutation = useMutation({
+    mutationKey: REACTIVATE_KEY,
     mutationFn: (id: string) =>
       apiFetch(`/api/vehicles/${id}/reactivate`, { method: "POST" }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.vehicles });
       toast("Vehicle reactivated", "success");
+      return queryClient.invalidateQueries({ queryKey: queryKeys.vehicles });
     },
     onError: (err) => {
       toast(errorMessage(err, "Failed to reactivate vehicle"), "error");
     },
   });
+
+  const deactivating = usePendingVariables<string>(DEACTIVATE_KEY);
+  const reactivating = usePendingVariables<string>(REACTIVATE_KEY);
 
   if (isLoading) return <Spinner className="mt-20" />;
 
@@ -107,7 +118,9 @@ export default function Vehicles() {
       {/* Add form */}
       {showAddForm && (
         <VehicleForm
-          onSubmit={(data) => createMutation.mutate(data)}
+          onSubmit={(data) => {
+            if (!createMutation.isPending) createMutation.mutate(data);
+          }}
           onCancel={() => setShowAddForm(false)}
           isPending={createMutation.isPending}
         />
@@ -136,9 +149,10 @@ export default function Vehicles() {
               <VehicleForm
                 key={vehicle.id}
                 initialValues={vehicle}
-                onSubmit={(data) =>
-                  updateMutation.mutate({ id: vehicle.id, data })
-                }
+                onSubmit={(data) => {
+                  if (!updateMutation.isPending)
+                    updateMutation.mutate({ id: vehicle.id, data });
+                }}
                 onCancel={() => setEditingId(null)}
                 isPending={updateMutation.isPending}
               />
@@ -183,6 +197,8 @@ export default function Vehicles() {
                       <Button
                         variant="danger-outline"
                         size="sm"
+                        pending={deactivating.includes(vehicle.id)}
+                        pendingLabel="Deactivating..."
                         onClick={() => {
                           if (confirm("Deactivate this vehicle?")) {
                             deactivateMutation.mutate(vehicle.id);
@@ -195,6 +211,8 @@ export default function Vehicles() {
                       <Button
                         variant="success-outline"
                         size="sm"
+                        pending={reactivating.includes(vehicle.id)}
+                        pendingLabel="Reactivating..."
                         onClick={() => reactivateMutation.mutate(vehicle.id)}
                       >
                         Reactivate
@@ -301,17 +319,20 @@ function VehicleForm({
         </div>
       </div>
 
-      <div className="flex justify-end gap-3">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-        >
-          Cancel
-        </button>
-        <Button type="submit" pending={isPending} pendingLabel="Saving...">
-          {initialValues ? "Update" : "Add Vehicle"}
-        </Button>
+      <div>
+        <div className="flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+          >
+            Cancel
+          </button>
+          <Button type="submit" pending={isPending} pendingLabel="Saving...">
+            {initialValues ? "Update" : "Add Vehicle"}
+          </Button>
+        </div>
+        <SlowPendingNotice pending={isPending} className="text-right" />
       </div>
     </form>
   );

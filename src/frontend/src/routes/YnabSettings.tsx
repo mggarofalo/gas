@@ -7,6 +7,7 @@ import { apiFetch, errorMessage } from "@/lib/api";
 import { queryKeys } from "@/lib/queryKeys";
 import type { YnabConfig, YnabPlan, YnabAccount, YnabCategory } from "@/lib/types";
 import Button from "@/components/Button";
+import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
 import Spinner from "@/components/Spinner";
 
@@ -183,9 +184,9 @@ export default function YnabSettings() {
 
         {showTokenForm && (
           <form
-            onSubmit={tokenForm.handleSubmit((data) =>
-              saveTokenMutation.mutate(data)
-            )}
+            onSubmit={tokenForm.handleSubmit((data) => {
+              if (!saveTokenMutation.isPending) saveTokenMutation.mutate(data);
+            })}
             className="mt-4 space-y-3"
           >
             <label htmlFor={`${formId}-apiToken`} className="block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -203,21 +204,24 @@ export default function YnabSettings() {
                 {tokenForm.formState.errors.apiToken.message}
               </p>
             )}
-            <div className="flex gap-2">
-              <Button
-                type="submit"
-                pending={saveTokenMutation.isPending}
-                pendingLabel="Saving..."
-              >
-                Save Token
-              </Button>
-              <button
-                type="button"
-                onClick={() => setShowTokenForm(false)}
-                className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-              >
-                Cancel
-              </button>
+            <div>
+              <div className="flex gap-2">
+                <Button
+                  type="submit"
+                  pending={saveTokenMutation.isPending}
+                  pendingLabel="Saving..."
+                >
+                  Save Token
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setShowTokenForm(false)}
+                  className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                >
+                  Cancel
+                </button>
+              </div>
+              <SlowPendingNotice pending={saveTokenMutation.isPending} className="text-left" />
             </div>
           </form>
         )}
@@ -229,9 +233,9 @@ export default function YnabSettings() {
           <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-gray-100">Sync Configuration</h2>
 
           <form
-            onSubmit={configForm.handleSubmit((data) =>
-              saveConfigMutation.mutate(data)
-            )}
+            onSubmit={configForm.handleSubmit((data) => {
+              if (!saveConfigMutation.isPending) saveConfigMutation.mutate(data);
+            })}
             className="space-y-4"
           >
             <div className="flex items-center gap-3">
@@ -290,22 +294,25 @@ export default function YnabSettings() {
               </select>
             </div>
 
-            <div className="flex gap-3">
-              <Button
-                type="submit"
-                pending={saveConfigMutation.isPending}
-                pendingLabel="Saving..."
-              >
-                Save Settings
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => pullMutation.mutate()}
-                pending={pullMutation.isPending}
-                pendingLabel="Pulling..."
-              >
-                Pull from YNAB
-              </Button>
+            <div>
+              <div className="flex gap-3">
+                <Button
+                  type="submit"
+                  pending={saveConfigMutation.isPending}
+                  pendingLabel="Saving..."
+                >
+                  Save Settings
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => pullMutation.mutate()}
+                  pending={pullMutation.isPending}
+                  pendingLabel="Pulling..."
+                >
+                  Pull from YNAB
+                </Button>
+              </div>
+              <SlowPendingNotice pending={saveConfigMutation.isPending} className="text-left" />
             </div>
           </form>
         </div>

@@ -102,7 +102,8 @@ describe("FillUpDetail YNAB retry", () => {
     const button = await screen.findByRole("button", { name: "Retry YNAB Sync" });
     await userEvent.click(button);
     const busy = screen.getByRole("button", { name: "Contacting YNAB…" });
-    expect(busy).toBeDisabled();
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    expect(busy).not.toBeDisabled();
     await userEvent.click(busy);
     expect(syncCalls()).toHaveLength(1);
 

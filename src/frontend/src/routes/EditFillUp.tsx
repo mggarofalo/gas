@@ -8,6 +8,7 @@ import { apiFetch, errorMessage } from "@/lib/api";
 import { invalidateFillUpData, queryKeys } from "@/lib/queryKeys";
 import type { FillUp, Vehicle, StationSuggestion } from "@/lib/types";
 import Button from "@/components/Button";
+import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
 import CurrencyInput from "@/components/CurrencyInput";
 import Spinner from "@/components/Spinner";
@@ -73,7 +74,7 @@ export default function EditFillUp() {
     setValue,
     watch,
     reset,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<EditFillUpFormData>({
     resolver: standardSchemaResolver(editFillUpSchema),
   });
@@ -205,7 +206,9 @@ export default function EditFillUp() {
       <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Edit Fill-Up</h1>
 
       <form
-        onSubmit={handleSubmit((data) => updateMutation.mutate(data))}
+        onSubmit={handleSubmit((data) => {
+          if (!updateMutation.isPending) updateMutation.mutate(data);
+        })}
         className="space-y-6 rounded-xl bg-white dark:bg-gray-800 p-6 shadow-sm dark:shadow-gray-900/30"
       >
         {/* Vehicle + Date */}
@@ -431,23 +434,26 @@ export default function EditFillUp() {
         </div>
 
         {/* Submit */}
-        <div className="flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={() =>
-              navigate({ to: "/fill-ups/$fillUpId", params: { fillUpId } })
-            }
-            className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-          >
-            Cancel
-          </button>
-          <Button
-            type="submit"
-            pending={isSubmitting || updateMutation.isPending}
-            pendingLabel="Saving..."
-          >
-            Save Changes
-          </Button>
+        <div>
+          <div className="flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={() =>
+                navigate({ to: "/fill-ups/$fillUpId", params: { fillUpId } })
+              }
+              className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+            >
+              Cancel
+            </button>
+            <Button
+              type="submit"
+              pending={updateMutation.isPending}
+              pendingLabel="Saving..."
+            >
+              Save Changes
+            </Button>
+          </div>
+          <SlowPendingNotice pending={updateMutation.isPending} className="text-right" />
         </div>
       </form>
     </div>
