@@ -25,7 +25,7 @@ A receipt SHALL be stored in the bucket `S3:BucketName` (default `gas-receipts`)
 - **THEN** the object key is `V/F/costco.jpg`
 
 ### Requirement: Receipt on create
-When `POST /api/fill-ups` includes a `receipt` file, the API SHALL first save the fill-up, then check the file. A valid file SHALL be stored, the fill-up's Paperless status set to `pending`, and the fill-up saved again. An invalid file SHALL return 400, and the fill-up saved before the check SHALL remain, without a receipt and without a YNAB send.
+When `POST /api/fill-ups` includes a `receipt` file, the API SHALL check the file before it saves the fill-up. An invalid file SHALL return 400 with a validation problem document keyed `receipt`, and no fill-up SHALL be saved. A valid file SHALL be stored after the fill-up is saved, the fill-up's Paperless status set to `pending`, and the fill-up saved again. A receipt sent with a repeated create (see `fill-up-records`, "Repeated create") SHALL be ignored.
 
 #### Scenario: Valid receipt on create
 - **WHEN** a client posts a valid fill-up with a 2 MB JPEG receipt
@@ -33,7 +33,7 @@ When `POST /api/fill-ups` includes a `receipt` file, the API SHALL first save th
 
 #### Scenario: Invalid receipt on create
 - **WHEN** a client posts a valid fill-up with a `text/plain` receipt
-- **THEN** the response is 400, and a fill-up with no receipt exists for that data
+- **THEN** the response is 400 with a `receipt` entry, and no fill-up exists for that data
 
 ### Requirement: Attaching or replacing a receipt
 `PUT /api/fill-ups/{id}/receipt` SHALL accept `multipart/form-data` with a `receipt` file and return 200 with the fill-up. `PUT /api/fill-ups/{id}` with a `receipt` file SHALL do the same as part of the update. In both cases the API SHALL upload the new object, then save the new path with Paperless status `pending`, zero attempts and no error, and only then delete the old object. When the new file has the same name as the old one, the object SHALL be overwritten in place and not deleted.
