@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Saving a new fill-up
-On submit the new form SHALL post the fields as `multipart/form-data` without the receipt. On success it SHALL refresh the fill-up and stats data, show "Fill-up created" (or "Fill-up saved — uploading receipt in background" when a receipt was chosen), report the YNAB outcome, start the receipt upload, and go to `/fill-ups`. On failure it SHALL show the error inline, as `web-async-feedback` defines for a failed form save, and stay on the form.
+On submit the new form SHALL post the fields and the form's id (see "New fill-up form id") as `multipart/form-data` without the receipt. On success it SHALL refresh the fill-up and stats data, show "Fill-up created" (or "Fill-up saved — uploading receipt in background" when a receipt was chosen), report the YNAB outcome, start the receipt upload, and go to `/fill-ups`. On failure it SHALL show the error inline, as `web-async-feedback` defines for a failed form save, and stay on the form.
 
 #### Scenario: Save with a receipt
 - **WHEN** a person saves a fill-up with a receipt photo attached
