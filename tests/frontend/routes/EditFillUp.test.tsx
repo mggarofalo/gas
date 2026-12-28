@@ -167,3 +167,57 @@ describe("EditFillUp", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
+
+describe("EditFillUp load states", () => {
+  function renderEmpty() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <EditFillUp />
+        </ToastProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  beforeEach(() => {
+    mockApiFetch.mockReset();
+  });
+
+  it("shows the error panel, not 'not found', when the fill-up fails to load", async () => {
+    const { ApiError } = await import("@/lib/api");
+    mockApiFetch.mockImplementation((url: string) =>
+      url.startsWith("/api/vehicles")
+        ? Promise.resolve([civic])
+        : Promise.reject(new ApiError("Database is unavailable", 500)),
+    );
+    renderEmpty();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Database is unavailable");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText("Fill-up not found.")).not.toBeInTheDocument();
+  });
+
+  it("says the fill-up was not found for a 404", async () => {
+    const { ApiError } = await import("@/lib/api");
+    mockApiFetch.mockImplementation((url: string) =>
+      url.startsWith("/api/vehicles") ? Promise.resolve([civic]) : Promise.reject(new ApiError("", 404)),
+    );
+    renderEmpty();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Fill-up not found.");
+  });
+
+  it("shows the error panel instead of the form when the vehicles fail to load", async () => {
+    const { ApiError } = await import("@/lib/api");
+    mockApiFetch.mockImplementation((url: string) =>
+      url.startsWith("/api/vehicles")
+        ? Promise.reject(new ApiError("Database is unavailable", 500))
+        : Promise.resolve(fillUp),
+    );
+    renderEmpty();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Database is unavailable");
+    expect(screen.queryByRole("button", { name: "Save Changes" })).not.toBeInTheDocument();
+  });
+});

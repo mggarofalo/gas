@@ -128,11 +128,25 @@ describe("Dashboard", () => {
     vi.clearAllMocks();
   });
 
-  it("shows loading spinner while data is fetching", () => {
+  it("shows a labelled spinner while data is fetching", async () => {
     mockApiFetch.mockReturnValue(new Promise(() => {}));
     renderDashboard();
 
+    expect(await screen.findByRole("status")).toHaveTextContent("Loading");
     expect(document.querySelector(".animate-spin")).toBeInTheDocument();
+  });
+
+  it("shows the error panel when the statistics fail to load", async () => {
+    const { ApiError } = await import("@/lib/api");
+    mockApiFetch.mockImplementation((url: string) =>
+      url.startsWith("/api/stats")
+        ? Promise.reject(new ApiError("Database is unavailable", 500))
+        : Promise.resolve(url === "/api/vehicles" ? [] : { items: [] }),
+    );
+    renderDashboard();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Database is unavailable");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
   it("renders stat cards when data loads", async () => {

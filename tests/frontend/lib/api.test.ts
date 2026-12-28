@@ -16,6 +16,9 @@ import {
   ApiError,
   errorMessage,
   isTransient,
+  apiFetchRaw,
+  READ_TIMEOUT_MS,
+  RequestTimeoutError,
 } from "@/lib/api";
 
 // Helper: build a minimal JWT with given payload
@@ -462,5 +465,87 @@ describe("isTransient", () => {
 
   it("treats a network failure as transient", () => {
     expect(isTransient(new TypeError("Failed to fetch"))).toBe(true);
+  });
+});
+
+// --- Read timeout ---
+
+describe("read timeout", () => {
+  const originalFetch = globalThis.fetch;
+
+  /** A fetch that never answers, but rejects like the real one when aborted. */
+  function stalledFetch() {
+    return vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("The operation was aborted.", "AbortError"))
+          );
+        })
+    );
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    globalThis.fetch = originalFetch;
+  });
+
+  it("aborts a GET that has not answered after 20 seconds", async () => {
+    globalThis.fetch = stalledFetch() as unknown as typeof fetch;
+
+    const result = apiFetch("/api/fill-ups").catch((err: unknown) => err);
+    await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS - 1);
+    const signal = vi.mocked(globalThis.fetch).mock.calls[0][1]!.signal!;
+    expect(signal.aborted).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
+    const err = await result;
+    expect(signal.aborted).toBe(true);
+    expect(err).toBeInstanceOf(RequestTimeoutError);
+    expect(errorMessage(err, "Failed")).toBe("The server took too long to respond");
+  });
+
+  it("leaves a GET that answers in time alone", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ ok: 1 }),
+    });
+
+    await expect(apiFetch("/api/fill-ups")).resolves.toEqual({ ok: 1 });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("passes a network failure through unchanged", async () => {
+    globalThis.fetch = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(apiFetch("/api/fill-ups")).rejects.toBeInstanceOf(TypeError);
+  });
+
+  it.each(["POST", "PUT", "DELETE"])("never aborts a %s", async (method) => {
+    globalThis.fetch = stalledFetch() as unknown as typeof fetch;
+
+    let settled = false;
+    void apiFetch("/api/fill-ups", { method }).then(
+      () => (settled = true),
+      () => (settled = true)
+    );
+    await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS * 10);
+
+    expect(vi.mocked(globalThis.fetch).mock.calls[0][1]?.signal).toBeUndefined();
+    expect(settled).toBe(false);
+  });
+
+  it("never aborts a raw download", async () => {
+    globalThis.fetch = stalledFetch() as unknown as typeof fetch;
+
+    void apiFetchRaw("/api/fill-ups/1/receipt").catch(() => {});
+    await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS * 10);
+
+    expect(vi.mocked(globalThis.fetch).mock.calls[0][1]?.signal).toBeUndefined();
   });
 });

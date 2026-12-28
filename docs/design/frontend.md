@@ -6,7 +6,7 @@
 - Vite 8 (build tool)
 - TailwindCSS 4
 - TanStack Router (file-based, type-safe routing)
-- TanStack Query 5 (server state, staleTime 30s, retry 1)
+- TanStack Query 5 (server state, staleTime 30s; queries retry once for network errors and 408/429/5xx only; mutations use `networkMode: "always"`). The client is `src/lib/queryClient.ts`, the keys `src/lib/queryKeys.ts`
 - React Hook Form + Zod 4 (via `standardSchemaResolver`)
 - Recharts (dashboard charts)
 
@@ -38,7 +38,8 @@
 - **Layout**: Sidebar nav + mobile hamburger drawer
 - **Spinner**: Loading indicator. `size="sm"` sits beside a label and takes the text colour; `label` is what screen readers hear
 - **Button**: For any action that can be pending (see "Async feedback"). Static buttons stay plain `<button>`s
-- **EmptyState**: No-data placeholder
+- **EmptyState**: No-data placeholder, only for data that loaded and is empty
+- **QueryState**: What a page shows in place of data it does not have (see "Async feedback")
 - **Toast**: Context + hook for notifications
 - **CurrencyInput**: Controlled numeric input with an ATM-style progressive mask (see below)
 
@@ -89,6 +90,14 @@ The behaviour is specified in `openspec/specs/web-async-feedback`. The pieces:
   and the form shows "Couldn't reach the server".
 - **A new fill-up reports its YNAB outcome** in a second toast, from the
   `ynabSyncStatus` and `ynabSyncError` of the create response.
+- **Page states.** A page tests `data === undefined`, never `isLoading`, and
+  returns `<QueryState query={query} />` for it. `QueryState` shows an error
+  panel with "Try again" for a failed load (or the page's `notFoundMessage` for
+  a 404), "You're offline" for a paused one, and otherwise a spinner that waits
+  200 ms. Because a page with data never renders it, a failed background
+  refresh leaves the data on screen. A page with two required queries passes
+  the first that has no data. The empty state is only for data that arrived
+  empty.
 
 ## Dashboard
 
@@ -142,6 +151,14 @@ Single `apiFetch` function that:
 3. On 401 response: refreshes and retries once
 4. On refresh failure: clears tokens and redirects to `/login`
 5. Returns typed JSON response
+6. Aborts a GET that has had no answer for 20 seconds and throws
+   `RequestTimeoutError`. Writes have no timeout: aborting one would not stop
+   the server, and the person would send it again. `apiFetchRaw` (receipt
+   download and upload) has none either.
+
+`errorMessage(err, fallback)` is the one place that turns a failure into text
+for the user, and `isTransient(err)` the one place that says whether trying
+again could help.
 
 ## Zod 4 Integration
 

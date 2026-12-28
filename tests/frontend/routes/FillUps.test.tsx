@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
@@ -106,5 +107,52 @@ describe("FillUps YNAB status flag", () => {
     }
     expect(screen.queryByText(/YNAB synced/)).not.toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "YNAB" })).toBeInTheDocument();
+  });
+});
+
+const { ApiError } = await import("@/lib/api");
+
+describe("FillUps load states", () => {
+  const row = {
+    id: "f1", vehicleId: "v1", vehicleLabel: "2025 Honda Civic", date: "2026-12-01",
+    odometerMiles: 1000, gallons: 10, pricePerGallon: 3, totalCost: 30, octaneRating: 87,
+    stationName: "Costco", tripMiles: null, mpg: null, ynabSyncStatus: "none", ynabSyncError: null,
+  };
+  let list: () => Promise<unknown>;
+
+  beforeEach(() => {
+    mockApiFetch.mockReset();
+    mockApiFetch.mockImplementation((url: string) =>
+      url === "/api/vehicles" ? Promise.resolve([]) : list(),
+    );
+  });
+
+  it("shows the error panel, not the empty state, when the list fails to load", async () => {
+    list = () => Promise.reject(new ApiError("Database is unavailable", 500));
+    renderFillUps();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Database is unavailable");
+    expect(screen.queryByText("No fill-ups found")).not.toBeInTheDocument();
+  });
+
+  it("loads the list when Try again succeeds", async () => {
+    list = () => Promise.reject(new ApiError("Database is unavailable", 500));
+    renderFillUps();
+    await screen.findByRole("alert");
+
+    list = () => Promise.resolve({ items: [row], page: 1, pageSize: 15, totalCount: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect((await screen.findAllByText("Costco")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("still shows the empty state when the list loads with nothing in it", async () => {
+    list = () => Promise.resolve({ items: [], page: 1, pageSize: 15, totalCount: 0 });
+    renderFillUps();
+
+    expect(await screen.findByText("No fill-ups found")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

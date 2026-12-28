@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api";
 import { queryKeys } from "@/lib/queryKeys";
 import { formatDateOnly } from "@/lib/date";
 import type { FillUpPage, Vehicle } from "@/lib/types";
-import Spinner from "@/components/Spinner";
+import QueryState from "@/components/QueryState";
 import EmptyState from "@/components/EmptyState";
 import YnabStatusFlag from "@/components/YnabStatusFlag";
 
@@ -32,10 +32,12 @@ export default function FillUps() {
     queryFn: () => apiFetch<Vehicle[]>("/api/vehicles"),
   });
 
-  const { data, isLoading } = useQuery({
+  const fillUpsQuery = useQuery({
     queryKey: queryKeys.fillUpPage(page, vehicleId, dateFrom, dateTo),
     queryFn: () => apiFetch<FillUpPage>(`/api/fill-ups?${params}`),
   });
+
+  const { data } = fillUpsQuery;
 
   const totalPages = data ? Math.ceil(data.totalCount / pageSize) : 0;
 
@@ -111,9 +113,9 @@ export default function FillUps() {
         )}
       </div>
 
-      {isLoading ? (
-        <Spinner className="mt-10" />
-      ) : !data || data.items.length === 0 ? (
+      {data === undefined ? (
+        <QueryState query={fillUpsQuery} className="mt-10" />
+      ) : data.items.length === 0 ? (
         <EmptyState
           title="No fill-ups found"
           message="Record your first fill-up to get started."

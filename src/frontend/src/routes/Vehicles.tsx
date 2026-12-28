@@ -11,7 +11,7 @@ import Button from "@/components/Button";
 import FormError from "@/components/FormError";
 import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
-import Spinner from "@/components/Spinner";
+import QueryState from "@/components/QueryState";
 import EmptyState from "@/components/EmptyState";
 
 const vehicleSchema = z.object({
@@ -33,7 +33,7 @@ export default function Vehicles() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
 
-  const { data: vehicles, isLoading } = useQuery({
+  const vehiclesQuery = useQuery({
     queryKey: queryKeys.allVehicles,
     queryFn: () => apiFetch<Vehicle[]>("/api/vehicles?active=false"),
   });
@@ -100,7 +100,8 @@ export default function Vehicles() {
   const deactivating = usePendingVariables<string>(DEACTIVATE_KEY);
   const reactivating = usePendingVariables<string>(REACTIVATE_KEY);
 
-  if (isLoading) return <Spinner className="mt-20" />;
+  const vehicles = vehiclesQuery.data;
+  if (vehicles === undefined) return <QueryState query={vehiclesQuery} />;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -129,7 +130,7 @@ export default function Vehicles() {
       )}
 
       {/* Vehicle list */}
-      {!vehicles || vehicles.length === 0 ? (
+      {vehicles.length === 0 ? (
         <EmptyState
           title="No vehicles"
           message="Add your first vehicle to get started."

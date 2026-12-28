@@ -12,7 +12,7 @@ import FormError from "@/components/FormError";
 import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
 import CurrencyInput from "@/components/CurrencyInput";
-import Spinner from "@/components/Spinner";
+import QueryState from "@/components/QueryState";
 import { uploadReceiptInBackground } from "@/lib/receiptUpload";
 import { getCurrentPosition } from "@/lib/geolocation";
 
@@ -44,16 +44,19 @@ export default function EditFillUp() {
   const [gpsRemembered, setGpsRemembered] = useState(false);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
 
-  const { data: fillUp, isLoading } = useQuery({
+  const fillUpQuery = useQuery({
     queryKey: queryKeys.fillUp(fillUpId),
     queryFn: () => apiFetch<FillUp>(`/api/fill-ups/${fillUpId}`),
   });
 
+  const fillUp = fillUpQuery.data;
+
   // All vehicles, so a fill-up on a deactivated vehicle still shows it.
-  const { data: allVehicles } = useQuery({
+  const vehiclesQuery = useQuery({
     queryKey: queryKeys.allVehicles,
     queryFn: () => apiFetch<Vehicle[]>("/api/vehicles?active=false"),
   });
+  const allVehicles = vehiclesQuery.data;
   const vehicles = useMemo(
     () => allVehicles?.filter((v) => v.isActive || v.id === fillUp?.vehicleId),
     [allVehicles, fillUp?.vehicleId],
@@ -193,8 +196,11 @@ export default function EditFillUp() {
     [setValue, toast]
   );
 
-  if (isLoading) return <Spinner className="mt-20" />;
-  if (!fillUp) return <p className="mt-10 text-center text-gray-500 dark:text-gray-400">Fill-up not found.</p>;
+  if (fillUp === undefined) {
+    return <QueryState query={fillUpQuery} notFoundMessage="Fill-up not found." />;
+  }
+  // The form can't be saved without a vehicle to pick.
+  if (allVehicles === undefined) return <QueryState query={vehiclesQuery} />;
 
   const inputClass =
     "w-full min-w-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 shadow-sm dark:shadow-gray-900/30 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none";

@@ -12,7 +12,7 @@ import Button from "@/components/Button";
 import FormError from "@/components/FormError";
 import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
-import Spinner from "@/components/Spinner";
+import QueryState from "@/components/QueryState";
 import EmptyState from "@/components/EmptyState";
 import CurrencyInput from "@/components/CurrencyInput";
 
@@ -50,7 +50,7 @@ export default function YnabImports() {
     queryFn: () => apiFetch<Vehicle[]>("/api/vehicles"),
   });
 
-  const { data, isLoading } = useQuery({
+  const importsQuery = useQuery({
     queryKey: queryKeys.ynabImportPage(page, statusFilter),
     queryFn: () => apiFetch<YnabImportPage>(`/api/ynab/imports?${params}`),
   });
@@ -115,6 +115,7 @@ export default function YnabImports() {
     },
   });
 
+  const { data } = importsQuery;
   const totalPages = data ? Math.ceil(data.totalCount / pageSize) : 0;
 
   return (
@@ -150,9 +151,9 @@ export default function YnabImports() {
         ))}
       </div>
 
-      {isLoading ? (
-        <Spinner className="mt-10" />
-      ) : !data || data.items.length === 0 ? (
+      {data === undefined ? (
+        <QueryState query={importsQuery} className="mt-10" />
+      ) : data.items.length === 0 ? (
         <EmptyState
           title="No imports found"
           message={
