@@ -150,6 +150,10 @@ manual reconciliation is required; verify the original plan/account before any n
 entry. Keep the memo reference intact until recovery completes. This change does
 not repair or recreate previously imported transactions and needs no schema migration.
 
+### Repeatable Fill-Up Create
+
+A slow create can lose its response, and the person then saves the form again. The web form sends a client-chosen `id` with every Save, and the create endpoint uses it as `FillUp.Id`. `FillUpRepository.TryCreateAsync` inserts and returns false when PostgreSQL rejects the primary key (unique violation on the key's own constraint), detaching the rejected entity so the request's context stays usable. The endpoint then looks the id up through the household filter: a matching fill-up is returned with 200, and a missing one (another household's) or one with different values gets 409. The repeat returns before the receipt and YNAB steps, so it cannot send a second transaction; because the first request's insert commits before its YNAB send, this also covers a repeat made while that send is in flight. A repeat never sends to YNAB itself: a fill-up whose first request died before the send stays `none` until `POST /api/fill-ups/{id}/ynab-sync`.
+
 ### Paperless Sync Backoff
 
 Attempt N: wait `2^N * 30` seconds. After 3 failures: permanently "failed".

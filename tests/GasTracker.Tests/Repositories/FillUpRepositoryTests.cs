@@ -324,15 +324,15 @@ public class FillUpRepositoryTests
     // --- CRUD ---
 
     [Fact]
-    public async Task CreateAsync_PersistsFillUp()
+    public async Task TryCreateAsync_PersistsFillUp()
     {
         var db = await SeedDb();
         var repo = new FillUpRepository(db);
         var fillUp = MakeFillUp();
 
-        var created = await repo.CreateAsync(fillUp);
+        var created = await repo.TryCreateAsync(fillUp);
 
-        created.Id.Should().Be(fillUp.Id);
+        created.Should().BeTrue();
         db.FillUps.Should().HaveCount(1);
     }
 

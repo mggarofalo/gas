@@ -6,6 +6,7 @@ using GasTracker.Core.Interfaces;
 using GasTracker.Infrastructure.Auth;
 using GasTracker.Infrastructure.Data;
 using GasTracker.Infrastructure.Paperless;
+using GasTracker.Infrastructure.Repositories;
 using GasTracker.Infrastructure.Storage;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
@@ -17,6 +18,27 @@ using Microsoft.IdentityModel.Tokens;
 using Moq;
 
 namespace GasTracker.Tests.Integration;
+
+/// <summary>
+/// The real repository, plus the one thing EF InMemory does differently: a duplicate key
+/// surfaces as an ArgumentException, where Npgsql raises a unique violation.
+/// FillUpRepositoryPostgresTests covers the production mapping.
+/// </summary>
+public class InMemoryFillUpRepository(AppDbContext db) : FillUpRepository(db)
+{
+    public override async Task<bool> TryCreateAsync(FillUp fillUp)
+    {
+        try
+        {
+            return await base.TryCreateAsync(fillUp);
+        }
+        catch (ArgumentException)
+        {
+            Forget(fillUp);
+            return false;
+        }
+    }
+}
 
 public class TestWebAppFactory : WebApplicationFactory<Program>
 {
@@ -67,6 +89,10 @@ public class TestWebAppFactory : WebApplicationFactory<Program>
                 return optionsBuilder.Options;
             });
             services.AddScoped<AppDbContext>();
+
+            // EF InMemory reports a duplicate key differently from PostgreSQL.
+            services.RemoveAll<IFillUpRepository>();
+            services.AddScoped<IFillUpRepository, InMemoryFillUpRepository>();
 
             // Replace IReceiptStore with a mock
             services.RemoveAll<IReceiptStore>();
