@@ -7,6 +7,7 @@ import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { apiFetch, errorMessage } from "@/lib/api";
 import { invalidateFillUpData, queryKeys } from "@/lib/queryKeys";
 import type { FillUp, Vehicle, StationSuggestion } from "@/lib/types";
+import Button from "@/components/Button";
 import { useToast } from "@/components/Toast";
 import CurrencyInput from "@/components/CurrencyInput";
 import Spinner from "@/components/Spinner";
@@ -370,14 +371,14 @@ export default function EditFillUp() {
         <fieldset className="min-w-0">
           <legend className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">GPS Location</legend>
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={() => applyPosition(false)}
-              disabled={gpsLoading}
-              className="rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50"
+              pending={gpsLoading}
+              pendingLabel="Getting location..."
             >
-              {gpsLoading ? "Getting location..." : "Use Current Location"}
-            </button>
+              Use Current Location
+            </Button>
             {latitude != null && longitude != null && (
               <span className="text-sm text-gray-500 dark:text-gray-400">
                 {latitude.toFixed(5)}, {longitude.toFixed(5)}
@@ -440,13 +441,13 @@ export default function EditFillUp() {
           >
             Cancel
           </button>
-          <button
+          <Button
             type="submit"
-            disabled={isSubmitting || updateMutation.isPending}
-            className="rounded-lg bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-medium text-white shadow-sm dark:shadow-gray-900/30 hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50"
+            pending={isSubmitting || updateMutation.isPending}
+            pendingLabel="Saving..."
           >
-            {updateMutation.isPending ? "Saving..." : "Save Changes"}
-          </button>
+            Save Changes
+          </Button>
         </div>
       </form>
     </div>

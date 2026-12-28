@@ -7,6 +7,7 @@ import { apiFetch, errorMessage } from "@/lib/api";
 import { invalidateFillUpData, queryKeys } from "@/lib/queryKeys";
 import { formatDateOnly } from "@/lib/date";
 import type { YnabImportPage, YnabImport, Vehicle } from "@/lib/types";
+import Button from "@/components/Button";
 import { useToast } from "@/components/Toast";
 import Spinner from "@/components/Spinner";
 import EmptyState from "@/components/EmptyState";
@@ -110,13 +111,13 @@ export default function YnabImports() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">YNAB Imports</h1>
-        <button
+        <Button
           onClick={() => syncMutation.mutate()}
-          disabled={syncMutation.isPending}
-          className="rounded-lg bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-medium text-white shadow-sm dark:shadow-gray-900/30 hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50"
+          pending={syncMutation.isPending}
+          pendingLabel="Syncing..."
         >
-          {syncMutation.isPending ? "Syncing..." : "Sync Now"}
-        </button>
+          Sync Now
+        </Button>
       </div>
 
       {/* Status filter */}
@@ -283,20 +284,22 @@ function ImportCard({
             >
               Edit
             </button>
-            <button
+            <Button
+              variant="success"
+              size="sm"
               onClick={onApprove}
               disabled={isPending}
-              className="rounded-lg bg-green-600 dark:bg-green-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-700 dark:hover:bg-green-600 disabled:opacity-50"
             >
               Approve
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="danger-outline"
+              size="sm"
               onClick={onDismiss}
               disabled={isPending}
-              className="rounded-lg border border-red-300 dark:border-red-700 px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 disabled:opacity-50"
             >
               Dismiss
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -435,13 +438,9 @@ function ImportEditForm({
       </div>
 
       <div className="mt-4 flex gap-2">
-        <button
-          type="submit"
-          disabled={isPending}
-          className="rounded-lg bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50"
-        >
-          {isPending ? "Saving..." : "Save"}
-        </button>
+        <Button type="submit" pending={isPending} pendingLabel="Saving...">
+          Save
+        </Button>
         <button
           type="button"
           onClick={onCancel}

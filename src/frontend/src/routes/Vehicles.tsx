@@ -6,6 +6,7 @@ import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { apiFetch, errorMessage } from "@/lib/api";
 import { queryKeys } from "@/lib/queryKeys";
 import type { Vehicle } from "@/lib/types";
+import Button from "@/components/Button";
 import { useToast } from "@/components/Toast";
 import Spinner from "@/components/Spinner";
 import EmptyState from "@/components/EmptyState";
@@ -179,23 +180,25 @@ export default function Vehicles() {
                       Edit
                     </button>
                     {vehicle.isActive ? (
-                      <button
+                      <Button
+                        variant="danger-outline"
+                        size="sm"
                         onClick={() => {
                           if (confirm("Deactivate this vehicle?")) {
                             deactivateMutation.mutate(vehicle.id);
                           }
                         }}
-                        className="rounded-lg border border-red-300 dark:border-red-700 px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30"
                       >
                         Deactivate
-                      </button>
+                      </Button>
                     ) : (
-                      <button
+                      <Button
+                        variant="success-outline"
+                        size="sm"
                         onClick={() => reactivateMutation.mutate(vehicle.id)}
-                        className="rounded-lg border border-green-300 dark:border-green-700 px-3 py-1.5 text-sm font-medium text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/30"
                       >
                         Reactivate
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -306,13 +309,9 @@ function VehicleForm({
         >
           Cancel
         </button>
-        <button
-          type="submit"
-          disabled={isPending}
-          className="rounded-lg bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-medium text-white shadow-sm dark:shadow-gray-900/30 hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50"
-        >
-          {isPending ? "Saving..." : initialValues ? "Update" : "Add Vehicle"}
-        </button>
+        <Button type="submit" pending={isPending} pendingLabel="Saving...">
+          {initialValues ? "Update" : "Add Vehicle"}
+        </Button>
       </div>
     </form>
   );

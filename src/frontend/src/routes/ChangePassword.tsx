@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { apiFetch, clearTokens, errorMessage } from "@/lib/api";
+import Button from "@/components/Button";
 import { useToast } from "@/components/Toast";
 
 const changePasswordSchema = z
@@ -113,13 +114,15 @@ export default function ChangePassword() {
               )}
             </div>
 
-            <button
+            <Button
               type="submit"
-              disabled={isSubmitting}
-              className="w-full rounded-lg bg-blue-600 dark:bg-blue-500 px-4 py-2.5 text-sm font-medium text-white shadow-sm dark:shadow-gray-900/30 hover:bg-blue-700 dark:hover:bg-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 focus:outline-none disabled:opacity-50"
+              size="lg"
+              pending={isSubmitting}
+              pendingLabel="Changing..."
+              className="w-full focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 focus:outline-none"
             >
-              {isSubmitting ? "Changing..." : "Change Password"}
-            </button>
+              Change Password
+            </Button>
           </form>
         </div>
       </div>
