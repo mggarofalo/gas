@@ -8,6 +8,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { usePendingVariables } from "@/lib/usePendingVariables";
 import type { Vehicle } from "@/lib/types";
 import Button from "@/components/Button";
+import FormError from "@/components/FormError";
 import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
 import Spinner from "@/components/Spinner";
@@ -48,9 +49,6 @@ export default function Vehicles() {
       toast("Vehicle added", "success");
       setShowAddForm(false);
     },
-    onError: (err) => {
-      toast(errorMessage(err, "Failed to add vehicle"), "error");
-    },
   });
 
   const updateMutation = useMutation({
@@ -63,9 +61,6 @@ export default function Vehicles() {
       queryClient.invalidateQueries({ queryKey: queryKeys.vehicles });
       toast("Vehicle updated", "success");
       setEditingId(null);
-    },
-    onError: (err) => {
-      toast(errorMessage(err, "Failed to update vehicle"), "error");
     },
   });
 
@@ -96,6 +91,12 @@ export default function Vehicles() {
     },
   });
 
+  function openAddForm() {
+    // Drop the error of an earlier attempt.
+    createMutation.reset();
+    setShowAddForm(true);
+  }
+
   const deactivating = usePendingVariables<string>(DEACTIVATE_KEY);
   const reactivating = usePendingVariables<string>(REACTIVATE_KEY);
 
@@ -107,7 +108,7 @@ export default function Vehicles() {
         <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Vehicles</h1>
         {!showAddForm && (
           <button
-            onClick={() => setShowAddForm(true)}
+            onClick={openAddForm}
             className="rounded-lg bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-medium text-white shadow-sm dark:shadow-gray-900/30 hover:bg-blue-700 dark:hover:bg-blue-600"
           >
             Add Vehicle
@@ -123,6 +124,7 @@ export default function Vehicles() {
           }}
           onCancel={() => setShowAddForm(false)}
           isPending={createMutation.isPending}
+          error={createMutation.error ? errorMessage(createMutation.error, "Failed to add vehicle") : null}
         />
       )}
 
@@ -134,7 +136,7 @@ export default function Vehicles() {
           action={
             !showAddForm ? (
               <button
-                onClick={() => setShowAddForm(true)}
+                onClick={openAddForm}
                 className="rounded-lg bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 dark:hover:bg-blue-600"
               >
                 Add Vehicle
@@ -155,6 +157,11 @@ export default function Vehicles() {
                 }}
                 onCancel={() => setEditingId(null)}
                 isPending={updateMutation.isPending}
+                error={
+                  updateMutation.error
+                    ? errorMessage(updateMutation.error, "Failed to update vehicle")
+                    : null
+                }
               />
             ) : (
               <div
@@ -188,7 +195,11 @@ export default function Vehicles() {
                   </div>
                   <div className="flex gap-2">
                     <button
-                      onClick={() => setEditingId(vehicle.id)}
+                      onClick={() => {
+                        // Drop the error of an earlier edit.
+                        updateMutation.reset();
+                        setEditingId(vehicle.id);
+                      }}
                       className="rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
                     >
                       Edit
@@ -234,11 +245,14 @@ function VehicleForm({
   onSubmit,
   onCancel,
   isPending,
+  error,
 }: {
   initialValues?: Vehicle;
   onSubmit: (data: VehicleFormData) => void;
   onCancel: () => void;
   isPending: boolean;
+  /** Why the last save failed, if it did. */
+  error: string | null;
 }) {
   const formId = useId();
   const {
@@ -320,6 +334,7 @@ function VehicleForm({
       </div>
 
       <div>
+        <FormError message={error} />
         <div className="flex justify-end gap-3">
           <button
             type="button"

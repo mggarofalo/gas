@@ -7,6 +7,7 @@ import { apiFetch, errorMessage } from "@/lib/api";
 import { queryKeys } from "@/lib/queryKeys";
 import type { YnabConfig, YnabPlan, YnabAccount, YnabCategory } from "@/lib/types";
 import Button from "@/components/Button";
+import FormError from "@/components/FormError";
 import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
 import Spinner from "@/components/Spinner";
@@ -89,9 +90,6 @@ export default function YnabSettings() {
       setShowTokenForm(false);
       tokenForm.reset();
     },
-    onError: (err) => {
-      toast(errorMessage(err, "Failed to save token"), "error");
-    },
   });
 
   useEffect(() => {
@@ -127,9 +125,6 @@ export default function YnabSettings() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.ynabConfig });
       toast("YNAB settings saved", "success");
-    },
-    onError: (err) => {
-      toast(errorMessage(err, "Failed to save settings"), "error");
     },
   });
 
@@ -174,7 +169,11 @@ export default function YnabSettings() {
               {config?.configured ? "Connected" : "Not Connected"}
             </span>
             <button
-              onClick={() => setShowTokenForm(!showTokenForm)}
+              onClick={() => {
+                // Drop the error of an earlier attempt.
+                saveTokenMutation.reset();
+                setShowTokenForm(!showTokenForm);
+              }}
               className="rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
             >
               {config?.configured ? "Update Token" : "Add Token"}
@@ -205,6 +204,7 @@ export default function YnabSettings() {
               </p>
             )}
             <div>
+              <FormError message={saveTokenMutation.error ? errorMessage(saveTokenMutation.error, "Failed to save token") : null} />
               <div className="flex gap-2">
                 <Button
                   type="submit"
@@ -295,6 +295,7 @@ export default function YnabSettings() {
             </div>
 
             <div>
+              <FormError message={saveConfigMutation.error ? errorMessage(saveConfigMutation.error, "Failed to save settings") : null} />
               <div className="flex gap-3">
                 <Button
                   type="submit"

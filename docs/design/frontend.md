@@ -77,6 +77,18 @@ The behaviour is specified in `openspec/specs/web-async-feedback`. The pieces:
   `usePendingVariables(key)` (`src/lib/usePendingVariables.ts`) lists the ids of
   every call still running. The mutation's `onSuccess` returns the invalidation
   promise, so the row stays pending until the list has reloaded.
+- **A failed form save** is shown by `FormError` inside the form, above the
+  save button (above the form on sign in and change password): `role="alert"`,
+  focused when it appears. It renders the mutation's own `error` through
+  `errorMessage`, so it clears when the next save starts. Forms that reuse one
+  mutation across openings (vehicle edit, import edit, YNAB token) call
+  `mutation.reset()` when they open. Row actions still report errors as toasts.
+- **Saves ignore the browser's offline flag.** `lib/queryClient.ts` sets
+  mutations to `networkMode: "always"`. TanStack Query's default would hold an
+  offline save as pending until the connection returns; this way `fetch` fails
+  and the form shows "Couldn't reach the server".
+- **A new fill-up reports its YNAB outcome** in a second toast, from the
+  `ynabSyncStatus` and `ynabSyncError` of the create response.
 
 ## Dashboard
 

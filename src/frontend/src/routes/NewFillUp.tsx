@@ -8,6 +8,7 @@ import { apiFetch, errorMessage } from "@/lib/api";
 import { invalidateFillUpData, queryKeys } from "@/lib/queryKeys";
 import { todayLocalIso } from "@/lib/date";
 import type {
+  FillUp,
   Vehicle,
   StationSuggestion,
   NearbyStation,
@@ -16,6 +17,7 @@ import type {
   YnabCategory,
 } from "@/lib/types";
 import Button from "@/components/Button";
+import FormError from "@/components/FormError";
 import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
 import CurrencyInput from "@/components/CurrencyInput";
@@ -215,7 +217,7 @@ export default function NewFillUp() {
       }
 
       // Receipt is uploaded separately in the background after the save succeeds
-      return apiFetch<{ id: string }>("/api/fill-ups", {
+      return apiFetch<FillUp>("/api/fill-ups", {
         method: "POST",
         body: formData,
       });
@@ -242,13 +244,25 @@ export default function NewFillUp() {
         toast("Fill-up created", "success");
       }
 
+      // The save waited for the YNAB push; say how it went.
+      const { ynabSyncStatus, ynabSyncError } = created;
+      if (ynabSyncStatus === "synced") {
+        toast("Sent to YNAB", "success");
+      } else if (ynabSyncStatus === "failed") {
+        toast(
+          `YNAB sync failed: ${ynabSyncError ?? "unknown error"}. Retry from the fill-up's page.`,
+          "error",
+          10000
+        );
+      } else if (ynabSyncStatus === "pending") {
+        toast(
+          "YNAB hasn't confirmed this fill-up yet. Check again from the fill-up's page.",
+          "info",
+          10000
+        );
+      }
+
       navigate({ to: "/fill-ups" });
-    },
-    onError: (err) => {
-      toast(
-        errorMessage(err, "Failed to create fill-up"),
-        "error"
-      );
     },
   });
 
@@ -624,6 +638,7 @@ export default function NewFillUp() {
 
         {/* Submit */}
         <div>
+          <FormError message={createMutation.error ? errorMessage(createMutation.error, "Failed to create fill-up") : null} />
           <div className="flex justify-end gap-3">
             <button
               type="button"

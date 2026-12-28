@@ -121,3 +121,35 @@ describe("Vehicles row actions", () => {
     );
   });
 });
+
+describe("Vehicles form errors", () => {
+  beforeEach(() => {
+    mockApiFetch.mockReset();
+    const vehicles = [makeVehicle("v1", "Civic", true), makeVehicle("v2", "Accord", true)];
+    mockApiFetch.mockImplementation((url: string, options?: RequestInit) => {
+      if (url === "/api/vehicles?active=false") return Promise.resolve(vehicles);
+      if (options?.method === "PUT") return Promise.reject(new Error("Make is too long"));
+      return Promise.reject(new Error(`unexpected ${url}`));
+    });
+  });
+
+  it("shows a failed edit inline, and not on the next vehicle's form", async () => {
+    renderVehicles();
+    const civic = await card("2025 Honda Civic");
+    await userEvent.click(civic.getByRole("button", { name: "Edit" }));
+    await userEvent.click(screen.getByRole("button", { name: "Update" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Make is too long");
+    expect(alert.closest("form")).not.toBeNull();
+    expect(screen.getAllByText("Make is too long")).toHaveLength(1); // no toast
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const accord = await card("2025 Honda Accord");
+    await userEvent.click(accord.getByRole("button", { name: "Edit" }));
+
+    expect(screen.getByRole("button", { name: "Update" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+

@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import Button from "@/components/Button";
+import FormError from "@/components/FormError";
 import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { errorMessage, login, setTokens, mustResetPassword } from "@/lib/api";
 
@@ -49,15 +50,13 @@ export default function Login() {
             Gas Tracker
           </h1>
 
-          {error && (
-            <div className="mb-4 rounded-lg bg-red-50 dark:bg-red-900/30 p-3 text-sm text-red-700 dark:text-red-400">
-              {error}
-            </div>
-          )}
+          <FormError message={error} className="mb-4" />
 
           <form
             // A second submit while the first is running is dropped.
-            onSubmit={isSubmitting ? (e) => e.preventDefault() : handleSubmit(onSubmit)} className="space-y-4">
+            onSubmit={isSubmitting ? (e) => e.preventDefault() : handleSubmit(onSubmit)}
+            className="space-y-4"
+          >
             <div>
               <label htmlFor="email" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Email
