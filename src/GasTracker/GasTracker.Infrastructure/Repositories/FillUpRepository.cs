@@ -3,6 +3,7 @@ using GasTracker.Core.Entities;
 using GasTracker.Core.Interfaces;
 using GasTracker.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace GasTracker.Infrastructure.Repositories;
 
@@ -46,12 +47,33 @@ public class FillUpRepository(AppDbContext db) : IFillUpRepository
     public async Task<FillUp?> GetByIdAsync(Guid id)
         => await db.FillUps.Include(f => f.Vehicle).FirstOrDefaultAsync(f => f.Id == id);
 
-    public async Task<FillUp> CreateAsync(FillUp fillUp)
+    public virtual async Task<bool> TryCreateAsync(FillUp fillUp)
     {
         db.FillUps.Add(fillUp);
-        await db.SaveChangesAsync();
-        return fillUp;
+        try
+        {
+            await db.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: var constraint,
+        } && constraint == PrimaryKeyName())
+        {
+            Forget(fillUp);
+            return false;
+        }
     }
+
+    /// <summary>
+    /// Stops tracking a fill-up whose insert failed, so a later lookup reads the stored row
+    /// instead of getting this instance back.
+    /// </summary>
+    protected void Forget(FillUp fillUp) => db.Entry(fillUp).State = EntityState.Detached;
+
+    private string? PrimaryKeyName() =>
+        db.Model.FindEntityType(typeof(FillUp))!.FindPrimaryKey()!.GetName();
 
     public async Task UpdateAsync(FillUp fillUp)
     {

@@ -1,0 +1,31 @@
+## Context
+
+The create endpoint inserts the fill-up, optionally stores a receipt, awaits `YnabPushSyncService.PushAsync` and only then answers. The insert commits before the YNAB send starts. `FillUp.Id` is a GUID primary key with a SQL default; the YNAB memo marker is derived from it. Fill-ups have no `household_id` of their own: the EF global query filter reaches the household through the vehicle. The web form posts the fields and uploads the receipt afterwards with `PUT /api/fill-ups/{id}/receipt`.
+
+Two models were asked for a design independently and a third combined them; the decisions below record what was taken.
+
+## Goals / Non-Goals
+
+**Goals:** a repeated Save of the same form never creates a second fill-up and never reaches YNAB for a new row, whether the first request has finished or is still in flight; another household's fill-up is not revealed; clients that send no id are unaffected.
+
+**Non-Goals:** changing `YnabPushSyncService`; recovering a fill-up whose first request died before the send; idempotency for other endpoints.
+
+## Decisions
+
+- **The key is the fill-up's id.** The client sends `id` and `GasTracker.Api` sets `FillUp.Id` from it. The primary key is the uniqueness constraint, so there is no migration, no new column needing a household filter, and the previous release runs against the same schema. It also keeps one identity: the YNAB memo marker comes from the same id, so even a path that did reach `PushAsync` twice would find the first transaction by its marker. A separate idempotency-key column or header was rejected: it adds a column, a unique index and a migration for the same guarantee, and would only pay for itself if keys had to expire or differ from the id.
+- **Insert first; the constraint decides.** `IFillUpRepository.CreateAsync` (`GasTracker.Core`) becomes `TryCreateAsync`, which returns false when the id is taken. `FillUpRepository` (`GasTracker.Infrastructure`) recognises PostgreSQL's unique violation (23505) on the primary-key constraint only, because `fill_ups` has another unique index, and stops tracking the failed entity; otherwise the next `SaveChangesAsync` on the request's context would retry the insert and a lookup would return the unsaved instance. There is no lookup before the insert: it could not cover the in-flight case and would be a second path to the same answer. Because the first request's insert commits before its YNAB send, a repeat collides at once.
+- **After a collision, look the id up through the household filter** (`GasTracker.Api`). Found and matching: 200 with the stored fill-up. Not found: the id belongs to a fill-up the caller cannot see, so 409. The lookup is the normal filtered `GetByIdAsync`, so the endpoint never holds another household's row.
+- **200 for a repeat, 201 for the request that created the row.** The web client treats both as success; the difference is visible to tests and logs.
+- **Same id, different values: 409.** The brief's default was to return the stored fill-up unchanged. That would show "Fill-up created" to a person who corrected the amount after a lost response, while the app and YNAB keep the old amount. Instead the endpoint compares vehicle, date, odometer, gallons, price per gallon and total cost. Decimals are compared after rounding the request to the column's scale (3, 3 and 2 places), because the stored row has been rounded and the request has not. Station, address, coordinates, notes, octane and the YNAB overrides are not compared: they pass through defaults and rounding, do not change the YNAB amount, and a false 409 on an honest repeat is worse than a kept old note.
+- **One 409 body for both refusals:** `{ "error": "A fill-up with this id already exists with different details. If you already saved this fill-up, edit it from the fill-up list." }`. An id in another household and a mismatch in the caller's own cannot be told apart. A 409 does show that some fill-up has the id; with random GUIDs that tells a caller nothing they can use. The web client already shows `error` in its failure toast.
+- **`id` validation.** Not a GUID, or the all-zero GUID, returns a 400 validation problem keyed `id`. The zero GUID must be refused: EF treats it as unset and generates a new id, which would silently drop the idempotency.
+- **Receipt check moves before the insert.** With the old order, an invalid receipt returned 400 after the row was saved and before the YNAB send; a repeat would then return 200 for a fill-up that was never sent. Checking first means an invalid receipt saves nothing. A receipt on a repeat is ignored.
+- **Client** (`src/frontend`): `lib/uuid.ts` returns `crypto.randomUUID()` when it exists and otherwise builds a version 4 UUID from `crypto.getRandomValues`. `randomUUID` needs a secure context, and `docker-compose.yml` publishes the app's plain-HTTP port, so the form can be opened over HTTP on the LAN. `NewFillUp.tsx` creates the id once in component state and appends it to the form data; nothing else in the form changes.
+- **Tests.** The integration tests run on EF InMemory, which reports a duplicate key with a different exception from Npgsql. `TestWebAppFactory` registers a test subclass of `FillUpRepository` that maps InMemory's exception to the same false result, so the endpoint tests still use the real lookups and query filters. `[PostgresFact]` tests cover the real 23505 mapping, the cross-household collision and a concurrent pair of inserts. Production code does not know about InMemory.
+
+## Risks / Trade-offs
+
+- **First request dies between the insert and the YNAB send.** The fill-up stays `none`; a repeat returns 200 and does not send. This is the same state as today after such a crash, and "Retry YNAB Sync" on the detail page sends it. Sending on a repeat was rejected because it would race a first request that is still in flight.
+- **Deleted, then repeated.** A stale form whose fill-up was deleted creates it again. If YNAB still has the transaction, the send finds it by its marker and links it.
+- **Edited retry gets a 409 it cannot get past.** The form's id is taken for good; the message tells the person to edit the saved fill-up from the list.
+- **Existing rows, `Down`, previous release:** no schema or data change, so none apply.

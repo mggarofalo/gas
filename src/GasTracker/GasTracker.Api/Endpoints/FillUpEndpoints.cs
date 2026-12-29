@@ -49,6 +49,15 @@ public static class FillUpEndpoints
         {
             var form = await request.ReadFormAsync();
 
+            // A client-chosen id makes the create repeatable: see the collision handling below.
+            Guid? clientId = null;
+            if (form.TryGetValue("id", out var rawId))
+            {
+                if (!Guid.TryParse(rawId.ToString(), out var parsedId) || parsedId == Guid.Empty)
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["id"] = ["Id must be a non-empty GUID"] });
+                clientId = parsedId;
+            }
+
             var req = new CreateFillUpRequest(
                 VehicleId: Guid.Parse(form["vehicleId"].ToString()),
                 Date: form["date"].ToString(),
@@ -71,6 +80,12 @@ public static class FillUpEndpoints
             if (vehicle is null)
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["vehicleId"] = ["Vehicle not found"] });
 
+            // Checked before the insert, so a rejected receipt leaves no fill-up behind that a
+            // repeated create would then report as saved without it ever reaching YNAB.
+            var receipt = form.Files.GetFile("receipt");
+            if (receipt is not null && ValidateReceipt(receipt) is { } receiptError)
+                return receiptError;
+
             var fillUp = new FillUp
             {
                 VehicleId = req.VehicleId,
@@ -91,16 +106,26 @@ public static class FillUpEndpoints
                 YnabCategoryName = form.TryGetValue("ynabCategoryName", out var yCatName) && !string.IsNullOrEmpty(yCatName.ToString()) ? yCatName.ToString() : null,
             };
 
-            await repo.CreateAsync(fillUp);
+            // An unset id is generated on insert; Guid.Empty was rejected above for that reason.
+            if (clientId is { } id)
+                fillUp.Id = id;
+
+            // The insert decides whether this is a repeat. The primary key rejects a second row
+            // even while the first request is still inside the YNAB push below, which a lookup
+            // before the insert could not guarantee.
+            if (!await repo.TryCreateAsync(fillUp))
+            {
+                // Filtered by household: null means the id belongs to a fill-up the caller cannot see.
+                var existing = await repo.GetByIdAsync(fillUp.Id);
+                if (existing is null || !IsSameFillUp(existing, fillUp))
+                    return Results.Conflict(new { error = IdConflictMessage });
+
+                return Results.Ok(existing.ToDto(await repo.GetTripMilesAsync(existing)));
+            }
             fillUp.Vehicle = vehicle;
 
-            // Handle receipt upload
-            var receipt = form.Files.GetFile("receipt");
             if (receipt is not null)
             {
-                var receiptError = ValidateReceipt(receipt);
-                if (receiptError is not null) return receiptError;
-
                 using var stream = receipt.OpenReadStream();
                 fillUp.ReceiptPath = await receiptStore.UploadAsync(
                     fillUp.VehicleId, fillUp.Id, receipt.FileName, receipt.ContentType, stream);
@@ -266,6 +291,27 @@ public static class FillUpEndpoints
             loggerFactory.CreateLogger(typeof(FillUpEndpoints).FullName!)
                 .LogWarning(ex, "Could not delete replaced receipt {ReceiptPath}", oldPath);
         }
+    }
+
+    private const string IdConflictMessage =
+        "A fill-up with this id already exists with different details. If you already saved this fill-up, edit it from the fill-up list.";
+
+    /// <summary>
+    /// Whether a repeated create carries the fill-up that is already stored. Only the fields that
+    /// identify the purchase and its amount are compared; the request's decimals are rounded to the
+    /// column scales (FillUpConfiguration) because the stored row already has been.
+    /// </summary>
+    private static bool IsSameFillUp(FillUp stored, FillUp requested)
+    {
+        static bool Same(decimal a, decimal b, int scale) =>
+            Math.Round(a, scale, MidpointRounding.AwayFromZero) == Math.Round(b, scale, MidpointRounding.AwayFromZero);
+
+        return stored.VehicleId == requested.VehicleId
+            && stored.Date == requested.Date
+            && stored.OdometerMiles == requested.OdometerMiles
+            && Same(stored.Gallons, requested.Gallons, 3)
+            && Same(stored.PricePerGallon, requested.PricePerGallon, 3)
+            && Same(stored.TotalCost, requested.TotalCost, 2);
     }
 
     private static IResult? ValidateReceipt(IFormFile receipt)

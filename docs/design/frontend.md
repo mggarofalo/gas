@@ -18,7 +18,7 @@
 | `/change-password`     | ChangePasswordPage | Forced password change on first login      |
 | `/`                    | DashboardPage      | Stats cards + MPG chart + price chart + recent fill-ups |
 | `/fill-ups`            | FillUpsPage        | Paginated, sortable, filterable list       |
-| `/fill-ups/new`        | NewFillUpPage      | Create fill-up form                        |
+| `/fill-ups/new`        | NewFillUpPage      | Create fill-up form; sends one `id` per form so a repeated Save is not a second fill-up |
 | `/fill-ups/:id`        | FillUpDetailPage   | Detail with sync badges and YNAB retry     |
 | `/fill-ups/:id/edit`   | EditFillUpPage     | Edit fill-up form                          |
 | `/vehicles`            | VehiclesPage       | Inline edit/add/deactivate                 |

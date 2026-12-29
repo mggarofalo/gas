@@ -41,12 +41,16 @@ Login and refresh are `AllowAnonymous`. Logout and change-password require auth.
 | ------ | -------------------- | ------------------------------------------------------------- | --------------------- |
 | GET    | `/`                  | `?vehicleId&startDate&endDate&page&pageSize&sortBy&sortDir`   | `FillUpPageDto`       |
 | GET    | `/{id}`              |                                                               | `FillUpDto`           |
-| POST   | `/`                  | `multipart/form-data` (fields + optional receipt file)        | 201 + `FillUpDto`     |
+| POST   | `/`                  | `multipart/form-data` (fields + optional `id` and receipt)    | 201 + `FillUpDto`; 200 on a repeat |
 | PUT    | `/{id}`              | `multipart/form-data` (partial fields + optional receipt)     | `FillUpDto`           |
 | DELETE | `/{id}`              |                                                               | 204                   |
 | GET    | `/{id}/receipt`      |                                                               | 302 -> presigned URL  |
 | POST   | `/{id}/resync`       |                                                               | 204 (reset Paperless) |
 | POST   | `/{id}/ynab-sync`    |                                                               | `{ynabSyncStatus, ynabTransactionId, ynabSyncError}` |
+
+### Repeatable create
+
+`POST /` takes an optional `id` (a GUID chosen by the client) that becomes the fill-up's id. Posting the same `id` again returns 200 with the stored fill-up and does nothing else: no second row, no receipt handling, no YNAB send. This holds while the first request is still waiting on YNAB, because the repeat is detected by the primary key rejecting the insert. The repeat must carry the same vehicle, date, odometer, gallons, price and total (decimals compared at stored precision); otherwise, or when the `id` belongs to another household's fill-up, the response is 409 `{ "error": "..." }`. An `id` that is not a GUID or is all zeros is a 400 validation problem. Without `id` the server chooses one and every request creates a fill-up. A receipt sent with the create is checked before anything is saved.
 
 ### Sort options
 

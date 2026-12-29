@@ -18,6 +18,7 @@ import { useToast } from "@/components/Toast";
 import CurrencyInput from "@/components/CurrencyInput";
 import { uploadReceiptInBackground } from "@/lib/receiptUpload";
 import { getCurrentPosition } from "@/lib/geolocation";
+import { randomUuid } from "@/lib/uuid";
 
 const fillUpSchema = z.object({
   vehicleId: z.string().min(1, "Vehicle is required"),
@@ -56,6 +57,9 @@ export default function NewFillUp() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  // Chosen once per form, not per submit: a repeated Save then names the same fill-up
+  // and the API returns it instead of creating (and sending to YNAB) a second one.
+  const [fillUpId] = useState(randomUuid);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [stationQuery, setStationQuery] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -177,6 +181,7 @@ export default function NewFillUp() {
 
       // Build FormData to match backend's ReadFormAsync()
       const formData = new FormData();
+      formData.append("id", fillUpId);
       formData.append("vehicleId", data.vehicleId);
       formData.append("date", data.date);
       formData.append("odometerMiles", data.odometerMiles.toString());

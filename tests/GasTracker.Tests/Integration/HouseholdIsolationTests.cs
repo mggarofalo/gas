@@ -293,6 +293,40 @@ public class HouseholdIsolationTests : IClassFixture<TestWebAppFactory>
     }
 
     [Fact]
+    public async Task FillUps_CreateWithAnotherHouseholdsFillUpId_IsRefusedWithoutRevealingIt()
+    {
+        var ynab = Mock.Get(_factory.Services.GetRequiredService<IYnabClient>());
+        foreach (var (caller, other) in BothDirections(await TwoHouseholdsAsync()))
+        {
+            // Everything matches the other household's fill-up except the vehicle, which must be the caller's own.
+            var form = new MultipartFormDataContent
+            {
+                { new StringContent(other.FillUpId.ToString()), "id" },
+                { new StringContent(caller.VehicleId.ToString()), "vehicleId" },
+                { new StringContent("2026-05-01"), "date" },
+                { new StringContent("1000"), "odometerMiles" },
+                { new StringContent("10"), "gallons" },
+                { new StringContent("3"), "pricePerGallon" },
+                { new StringContent("Intruder"), "stationName" },
+            };
+            var ynabCallsBefore = ynab.Invocations.Count;
+
+            var response = await caller.Client.PostAsync("/api/fill-ups", form);
+
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+            body.EnumerateObject().Select(p => p.Name).Should().Equal("error");
+            body.GetProperty("error").GetString().Should().NotContain(other.StationName);
+
+            ynab.Invocations.Count.Should().Be(ynabCallsBefore);
+            (await InDbAsync(db => db.FillUps.CountAsync(f => f.VehicleId == caller.VehicleId))).Should().Be(1);
+            var untouched = await InDbAsync(db => db.FillUps.SingleAsync(f => f.Id == other.FillUpId));
+            untouched.VehicleId.Should().Be(other.VehicleId);
+            untouched.StationName.Should().Be(other.StationName);
+        }
+    }
+
+    [Fact]
     public async Task ReceiptProxy_DeniesAnotherHouseholdsReceipt()
     {
         var receiptStore = Mock.Get(_factory.Services.GetRequiredService<IReceiptStore>());
