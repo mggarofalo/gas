@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.32.0](https://github.com/mggarofalo/gas/compare/v1.31.0...v1.32.0) (2026-12-29)
+
+
+### Features
+
+* **fill-ups:** make create idempotent on a client-chosen id ([#175](https://github.com/mggarofalo/gas/issues/175)) ([fd04d34](https://github.com/mggarofalo/gas/commit/fd04d3400191df43c3535189705e3da5fd7161bf))
+* keep the previous rows while a list pages or filters ([#176](https://github.com/mggarofalo/gas/issues/176)) ([2c60750](https://github.com/mggarofalo/gas/commit/2c6075023da1d08f13ee7ac6fd69cbee72c0ce96))
+* show failed saves in the form and report the YNAB outcome ([#173](https://github.com/mggarofalo/gas/issues/173)) ([c817819](https://github.com/mggarofalo/gas/commit/c81781973d37e334e8985369ffcaafd87e3fc772))
+* show pending actions on the pressed button ([#172](https://github.com/mggarofalo/gas/issues/172)) ([21bc9b0](https://github.com/mggarofalo/gas/commit/21bc9b0e85c26ad5fc7e31dc3a76bbd572c2c441))
+* tell loading, failed, offline and empty pages apart ([#174](https://github.com/mggarofalo/gas/issues/174)) ([c6951a5](https://github.com/mggarofalo/gas/commit/c6951a57e1d28a340b7d938654be34f90d107348))
+
+
+### Bug Fixes
+
+* announce toasts and keep error toasts until dismissed ([#177](https://github.com/mggarofalo/gas/issues/177)) ([b58844c](https://github.com/mggarofalo/gas/commit/b58844cedf8b32faa7b3e180888c2cc65bf92bae))
+
 ## [1.31.0](https://github.com/mggarofalo/gas/compare/v1.30.1...v1.31.0) (2026-12-16)
 
 
