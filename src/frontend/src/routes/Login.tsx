@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { login, setTokens, mustResetPassword } from "@/lib/api";
+import { errorMessage, login, setTokens, mustResetPassword } from "@/lib/api";
 
 const loginSchema = z.object({
   email: z.email("Valid email required"),
@@ -35,7 +35,7 @@ export default function Login() {
         navigate({ to: "/" });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed");
+      setError(errorMessage(err, "Login failed"));
     }
   }
 

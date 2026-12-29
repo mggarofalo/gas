@@ -4,7 +4,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, errorMessage } from "@/lib/api";
+import { invalidateFillUpData, queryKeys } from "@/lib/queryKeys";
 import type { FillUp, Vehicle, StationSuggestion } from "@/lib/types";
 import { useToast } from "@/components/Toast";
 import CurrencyInput from "@/components/CurrencyInput";
@@ -41,13 +42,13 @@ export default function EditFillUp() {
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
 
   const { data: fillUp, isLoading } = useQuery({
-    queryKey: ["fill-up", fillUpId],
+    queryKey: queryKeys.fillUp(fillUpId),
     queryFn: () => apiFetch<FillUp>(`/api/fill-ups/${fillUpId}`),
   });
 
   // All vehicles, so a fill-up on a deactivated vehicle still shows it.
   const { data: allVehicles } = useQuery({
-    queryKey: ["vehicles", "all"],
+    queryKey: queryKeys.allVehicles,
     queryFn: () => apiFetch<Vehicle[]>("/api/vehicles?active=false"),
   });
   const vehicles = useMemo(
@@ -56,7 +57,7 @@ export default function EditFillUp() {
   );
 
   const { data: stationSuggestions } = useQuery({
-    queryKey: ["station-suggestions", stationQuery],
+    queryKey: queryKeys.stationSuggestions(stationQuery),
     queryFn: () =>
       apiFetch<StationSuggestion[]>(
         `/api/stations/search?q=${encodeURIComponent(stationQuery)}`
@@ -144,16 +145,13 @@ export default function EditFillUp() {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["fill-ups"] });
-      queryClient.invalidateQueries({ queryKey: ["fill-up", fillUpId] });
-      queryClient.invalidateQueries({ queryKey: ["stats"] });
+      invalidateFillUpData(queryClient, fillUpId);
 
       if (receiptFile) {
         toast("Fill-up updated — uploading receipt in background", "success");
         uploadReceiptInBackground(fillUpId, receiptFile, {
           onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ["fill-ups"] });
-            queryClient.invalidateQueries({ queryKey: ["fill-up", fillUpId] });
+            invalidateFillUpData(queryClient, fillUpId);
             toast("Receipt uploaded", "success");
           },
           onFailure: (err) => {
@@ -171,7 +169,7 @@ export default function EditFillUp() {
       navigate({ to: "/fill-ups/$fillUpId", params: { fillUpId } });
     },
     onError: (err) => {
-      toast(err instanceof Error ? err.message : "Failed to update fill-up", "error");
+      toast(errorMessage(err, "Failed to update fill-up"), "error");
     },
   });
 

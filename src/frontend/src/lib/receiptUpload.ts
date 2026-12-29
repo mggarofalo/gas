@@ -1,4 +1,4 @@
-import { apiFetchRaw, ApiError } from "@/lib/api";
+import { apiFetchRaw, isTransient } from "@/lib/api";
 import type { FillUp } from "@/lib/types";
 
 export interface ReceiptUploadCallbacks {
@@ -29,15 +29,6 @@ function trackPending(delta: 1 | -1) {
 
 export function pendingReceiptUploads(): number {
   return pendingCount;
-}
-
-/** 4xx responses are permanent (validation, auth); network errors and 5xx/408/429 are worth retrying. */
-function isTransient(err: unknown): boolean {
-  if (err instanceof ApiError) {
-    return err.status >= 500 || err.status === 408 || err.status === 429;
-  }
-  // fetch() rejects with TypeError on network failure
-  return true;
 }
 
 function sleep(ms: number): Promise<void> {

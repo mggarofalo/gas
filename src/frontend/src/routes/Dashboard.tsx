@@ -11,6 +11,7 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { apiFetch } from "@/lib/api";
+import { queryKeys } from "@/lib/queryKeys";
 import { formatDateOnly } from "@/lib/date";
 import type { Stats, FillUp, Vehicle } from "@/lib/types";
 import Spinner from "@/components/Spinner";
@@ -40,7 +41,7 @@ export default function Dashboard() {
   const chartTooltipBorder = resolvedTheme === "dark" ? "#374151" : "#e5e7eb";
 
   const { data: stats, isLoading: statsLoading } = useQuery({
-    queryKey: ["stats", selectedVehicleId],
+    queryKey: queryKeys.statsFor(selectedVehicleId),
     queryFn: () =>
       apiFetch<Stats>(
         `/api/stats${selectedVehicleId ? `?vehicleId=${selectedVehicleId}` : ""}`
@@ -48,12 +49,12 @@ export default function Dashboard() {
   });
 
   const { data: vehicles } = useQuery({
-    queryKey: ["vehicles"],
+    queryKey: queryKeys.vehicles,
     queryFn: () => apiFetch<Vehicle[]>("/api/vehicles"),
   });
 
   const { data: recentFillUps, isLoading: fillUpsLoading } = useQuery({
-    queryKey: ["fill-ups", "recent", selectedVehicleId],
+    queryKey: queryKeys.recentFillUps(selectedVehicleId),
     queryFn: () =>
       apiFetch<{ items: FillUp[] }>(
         `/api/fill-ups?page=1&pageSize=5&sortBy=date&sortDir=desc${vehicleParam}`
@@ -61,7 +62,7 @@ export default function Dashboard() {
   });
 
   const { data: chartFillUps } = useQuery({
-    queryKey: ["fill-ups", "chart", selectedVehicleId],
+    queryKey: queryKeys.chartFillUps(selectedVehicleId),
     queryFn: () =>
       apiFetch<{ items: FillUp[] }>(
         `/api/fill-ups?page=1&pageSize=20&sortBy=date&sortDir=desc${vehicleParam}`

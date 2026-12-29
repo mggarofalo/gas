@@ -3,7 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, errorMessage } from "@/lib/api";
+import { queryKeys } from "@/lib/queryKeys";
 import type { Vehicle } from "@/lib/types";
 import { useToast } from "@/components/Toast";
 import Spinner from "@/components/Spinner";
@@ -26,7 +27,7 @@ export default function Vehicles() {
   const [showAddForm, setShowAddForm] = useState(false);
 
   const { data: vehicles, isLoading } = useQuery({
-    queryKey: ["vehicles", "all"],
+    queryKey: queryKeys.allVehicles,
     queryFn: () => apiFetch<Vehicle[]>("/api/vehicles?active=false"),
   });
 
@@ -37,12 +38,12 @@ export default function Vehicles() {
         body: JSON.stringify(data),
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.vehicles });
       toast("Vehicle added", "success");
       setShowAddForm(false);
     },
     onError: (err) => {
-      toast(err instanceof Error ? err.message : "Failed to add vehicle", "error");
+      toast(errorMessage(err, "Failed to add vehicle"), "error");
     },
   });
 
@@ -53,12 +54,12 @@ export default function Vehicles() {
         body: JSON.stringify(data),
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.vehicles });
       toast("Vehicle updated", "success");
       setEditingId(null);
     },
     onError: (err) => {
-      toast(err instanceof Error ? err.message : "Failed to update vehicle", "error");
+      toast(errorMessage(err, "Failed to update vehicle"), "error");
     },
   });
 
@@ -66,11 +67,11 @@ export default function Vehicles() {
     mutationFn: (id: string) =>
       apiFetch(`/api/vehicles/${id}`, { method: "DELETE" }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.vehicles });
       toast("Vehicle deactivated", "success");
     },
     onError: (err) => {
-      toast(err instanceof Error ? err.message : "Failed to deactivate vehicle", "error");
+      toast(errorMessage(err, "Failed to deactivate vehicle"), "error");
     },
   });
 
@@ -78,11 +79,11 @@ export default function Vehicles() {
     mutationFn: (id: string) =>
       apiFetch(`/api/vehicles/${id}/reactivate`, { method: "POST" }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["vehicles"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.vehicles });
       toast("Vehicle reactivated", "success");
     },
     onError: (err) => {
-      toast(err instanceof Error ? err.message : "Failed to reactivate vehicle", "error");
+      toast(errorMessage(err, "Failed to reactivate vehicle"), "error");
     },
   });
 

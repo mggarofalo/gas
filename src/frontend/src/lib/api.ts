@@ -12,6 +12,26 @@ export class ApiError extends Error {
   }
 }
 
+/** 4xx responses are permanent (validation, auth); network errors and 5xx/408/429 are worth retrying. */
+export function isTransient(err: unknown): boolean {
+  if (err instanceof ApiError) {
+    return err.status >= 500 || err.status === 408 || err.status === 429;
+  }
+  // fetch() rejects with TypeError on network failure
+  return true;
+}
+
+/**
+ * The message to show for a failed API call: the server's own message, the
+ * unreachable message when fetch() itself failed (it rejects with a
+ * TypeError), otherwise `fallback`.
+ */
+export function errorMessage(err: unknown, fallback: string): string {
+  if (err instanceof TypeError) return "Couldn't reach the server";
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
+
 const ACCESS_TOKEN_KEY = "gas_access_token";
 const REFRESH_TOKEN_KEY = "gas_refresh_token";
 
