@@ -17,6 +17,7 @@ import type {
   YnabCategory,
 } from "@/lib/types";
 import Button from "@/components/Button";
+import QueryState from "@/components/QueryState";
 import FormError from "@/components/FormError";
 import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
@@ -92,10 +93,11 @@ export default function NewFillUp() {
     },
   });
 
-  const { data: vehicles } = useQuery({
+  const vehiclesQuery = useQuery({
     queryKey: queryKeys.vehicles,
     queryFn: () => apiFetch<Vehicle[]>("/api/vehicles"),
   });
+  const vehicles = vehiclesQuery.data;
 
   // YNAB config + cached accounts/categories for the picker
   const { data: ynabConfig } = useQuery({
@@ -297,6 +299,12 @@ export default function NewFillUp() {
 
   const inputClass =
     "w-full min-w-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none";
+
+  // The form can't be saved without a vehicle to pick. While the list is
+  // only loading the form still renders, so typing can start at once.
+  if (vehicles === undefined && vehiclesQuery.fetchStatus !== "fetching") {
+    return <QueryState query={vehiclesQuery} />;
+  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">

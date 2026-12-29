@@ -14,7 +14,7 @@ import { apiFetch } from "@/lib/api";
 import { queryKeys } from "@/lib/queryKeys";
 import { formatDateOnly } from "@/lib/date";
 import type { Stats, FillUp, Vehicle } from "@/lib/types";
-import Spinner from "@/components/Spinner";
+import QueryState from "@/components/QueryState";
 import { useTheme } from "@/components/ThemeProvider";
 
 function fmt$(n: number | null | undefined): string {
@@ -40,7 +40,7 @@ export default function Dashboard() {
   const chartTooltipBg = resolvedTheme === "dark" ? "#1f2937" : "#ffffff";
   const chartTooltipBorder = resolvedTheme === "dark" ? "#374151" : "#e5e7eb";
 
-  const { data: stats, isLoading: statsLoading } = useQuery({
+  const statsQuery = useQuery({
     queryKey: queryKeys.statsFor(selectedVehicleId),
     queryFn: () =>
       apiFetch<Stats>(
@@ -53,7 +53,7 @@ export default function Dashboard() {
     queryFn: () => apiFetch<Vehicle[]>("/api/vehicles"),
   });
 
-  const { data: recentFillUps, isLoading: fillUpsLoading } = useQuery({
+  const recentFillUpsQuery = useQuery({
     queryKey: queryKeys.recentFillUps(selectedVehicleId),
     queryFn: () =>
       apiFetch<{ items: FillUp[] }>(
@@ -83,8 +83,14 @@ export default function Dashboard() {
     price: f.pricePerGallon,
   }));
 
-  if (statsLoading || fillUpsLoading) {
-    return <Spinner className="mt-20" />;
+  const stats = statsQuery.data;
+  const recentFillUps = recentFillUpsQuery.data;
+  if (stats === undefined || recentFillUps === undefined) {
+    return (
+      <QueryState
+        query={stats === undefined ? statsQuery : recentFillUpsQuery}
+      />
+    );
   }
 
   return (

@@ -10,7 +10,7 @@ import Button from "@/components/Button";
 import FormError from "@/components/FormError";
 import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
-import Spinner from "@/components/Spinner";
+import QueryState from "@/components/QueryState";
 
 const tokenSchema = z.object({
   apiToken: z.string().min(1, "YNAB personal access token is required"),
@@ -31,10 +31,11 @@ export default function YnabSettings() {
   const { toast } = useToast();
   const [showTokenForm, setShowTokenForm] = useState(false);
 
-  const { data: config, isLoading } = useQuery({
+  const configQuery = useQuery({
     queryKey: queryKeys.ynabConfig,
     queryFn: () => apiFetch<YnabConfig>("/api/settings/ynab"),
   });
+  const config = configQuery.data;
 
   const { data: plans } = useQuery({
     queryKey: queryKeys.ynabPlans,
@@ -138,7 +139,7 @@ export default function YnabSettings() {
     },
   });
 
-  if (isLoading) return <Spinner className="mt-20" />;
+  if (config === undefined) return <QueryState query={configQuery} />;
 
   const inputClass =
     "w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none";

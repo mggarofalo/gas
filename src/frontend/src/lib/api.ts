@@ -12,6 +12,17 @@ export class ApiError extends Error {
   }
 }
 
+/** How long a JSON read may go unanswered before it is aborted. */
+export const READ_TIMEOUT_MS = 20_000;
+
+/** Thrown when a JSON read got no answer within READ_TIMEOUT_MS. */
+export class RequestTimeoutError extends Error {
+  constructor() {
+    super("The server took too long to respond");
+    this.name = "RequestTimeoutError";
+  }
+}
+
 /** 4xx responses are permanent (validation, auth); network errors and 5xx/408/429 are worth retrying. */
 export function isTransient(err: unknown): boolean {
   if (err instanceof ApiError) {
@@ -194,17 +205,34 @@ export async function apiFetchRaw(
   return res;
 }
 
+/**
+ * Call the API and parse its JSON. A read (GET) is aborted after
+ * READ_TIMEOUT_MS. A write never is: aborting it would not stop the server,
+ * and the person would send it again.
+ */
 export async function apiFetch<T>(
   url: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const res = await apiFetchRaw(url, options);
+  const isRead = (options.method ?? "GET").toUpperCase() === "GET";
+  if (!isRead) return parseJson<T>(await apiFetchRaw(url, options));
 
-  // Handle 204 No Content
-  if (res.status === 204) {
-    return undefined as T;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), READ_TIMEOUT_MS);
+  try {
+    const res = await apiFetchRaw(url, { ...options, signal: controller.signal });
+    return await parseJson<T>(res);
+  } catch (err) {
+    if (controller.signal.aborted) throw new RequestTimeoutError();
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
+}
 
+function parseJson<T>(res: Response): Promise<T> {
+  // Handle 204 No Content
+  if (res.status === 204) return Promise.resolve(undefined as T);
   return res.json();
 }
 

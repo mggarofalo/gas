@@ -6,7 +6,7 @@ import { invalidateFillUpData, queryKeys } from "@/lib/queryKeys";
 import { formatDateOnly } from "@/lib/date";
 import type { FillUp, YnabSyncResult } from "@/lib/types";
 import Button from "@/components/Button";
-import Spinner from "@/components/Spinner";
+import QueryState from "@/components/QueryState";
 import { useToast } from "@/components/Toast";
 import SyncBadge from "@/components/SyncBadge";
 
@@ -14,7 +14,7 @@ export default function FillUpDetail() {
   const { fillUpId } = useParams({ strict: false }) as { fillUpId: string };
   const { toast } = useToast();
 
-  const { data: fillUp, isLoading } = useQuery({
+  const fillUpQuery = useQuery({
     queryKey: queryKeys.fillUp(fillUpId),
     queryFn: () => apiFetch<FillUp>(`/api/fill-ups/${fillUpId}`),
   });
@@ -57,8 +57,10 @@ export default function FillUpDetail() {
     }
   }
 
-  if (isLoading) return <Spinner className="mt-20" />;
-  if (!fillUp) return <p className="mt-10 text-center text-gray-500 dark:text-gray-400">Fill-up not found.</p>;
+  const fillUp = fillUpQuery.data;
+  if (fillUp === undefined) {
+    return <QueryState query={fillUpQuery} notFoundMessage="Fill-up not found." />;
+  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">

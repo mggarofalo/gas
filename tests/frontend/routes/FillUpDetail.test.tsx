@@ -161,3 +161,40 @@ describe("FillUpDetail YNAB retry", () => {
     expect(await screen.findByText("Network down")).toBeInTheDocument();
   });
 });
+
+describe("FillUpDetail load states", () => {
+  beforeEach(() => {
+    mockApiFetch.mockReset();
+  });
+
+  it("shows the error panel, not 'not found', when the fill-up fails to load", async () => {
+    const { ApiError } = await import("@/lib/api");
+    mockApiFetch.mockRejectedValue(new ApiError("Database is unavailable", 500));
+    renderDetail();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Database is unavailable");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText("Fill-up not found.")).not.toBeInTheDocument();
+  });
+
+  it("loads the fill-up when Try again succeeds", async () => {
+    const { ApiError } = await import("@/lib/api");
+    mockApiFetch.mockRejectedValueOnce(new ApiError("Database is unavailable", 500));
+    mockApiFetch.mockResolvedValue(makeFillUp());
+    renderDetail();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("Fill-Up Details")).toBeInTheDocument();
+  });
+
+  it("says the fill-up was not found for a 404, without Try again", async () => {
+    const { ApiError } = await import("@/lib/api");
+    mockApiFetch.mockRejectedValue(new ApiError("", 404));
+    renderDetail();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Fill-up not found.");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+});
