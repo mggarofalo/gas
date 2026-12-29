@@ -43,22 +43,58 @@ describe("Button", () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
-  it("shows the pending label and ignores clicks while pending", async () => {
+  it("shows a spinner and the pending label, and ignores clicks, while pending", async () => {
     const onClick = vi.fn();
-    render(
+    const { container } = render(
       <Button pending pendingLabel="Saving..." onClick={onClick}>
         Save
       </Button>
     );
     const button = screen.getByRole("button", { name: "Saving..." });
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).not.toBeDisabled();
+    expect(container.querySelector(".animate-spin")).toBeInTheDocument();
     await userEvent.click(button);
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it("keeps focus when it becomes pending", () => {
+    const { rerender } = render(<Button pendingLabel="Saving...">Save</Button>);
+    screen.getByRole("button").focus();
+    rerender(
+      <Button pending pendingLabel="Saving...">
+        Save
+      </Button>
+    );
+    expect(screen.getByRole("button", { name: "Saving..." })).toHaveFocus();
+  });
+
+  it("does not submit its form while pending, by click or by Enter", async () => {
+    const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <input aria-label="Name" />
+        <Button type="submit" pending pendingLabel="Saving...">
+          Save
+        </Button>
+      </form>
+    );
+    await userEvent.click(screen.getByRole("button"));
+    await userEvent.type(screen.getByLabelText("Name"), "x{Enter}");
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("keeps its children while pending when there is no pending label", () => {
     render(<Button pending>Approve</Button>);
-    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Approve" })).toHaveAttribute(
+      "aria-disabled",
+      "true"
+    );
+  });
+
+  it("has no aria-disabled when idle", () => {
+    render(<Button>Approve</Button>);
+    expect(screen.getByRole("button")).not.toHaveAttribute("aria-disabled");
   });
 
   it("can be disabled without being pending", () => {

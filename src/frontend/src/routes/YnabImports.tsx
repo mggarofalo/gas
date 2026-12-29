@@ -5,9 +5,11 @@ import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { apiFetch, errorMessage } from "@/lib/api";
 import { invalidateFillUpData, queryKeys } from "@/lib/queryKeys";
+import { usePendingVariables } from "@/lib/usePendingVariables";
 import { formatDateOnly } from "@/lib/date";
 import type { YnabImportPage, YnabImport, Vehicle } from "@/lib/types";
 import Button from "@/components/Button";
+import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
 import Spinner from "@/components/Spinner";
 import EmptyState from "@/components/EmptyState";
@@ -23,12 +25,17 @@ const editImportSchema = z.object({
 
 type EditImportFormData = z.infer<typeof editImportSchema>;
 
+const APPROVE_KEY = ["ynab-import-approve"];
+const DISMISS_KEY = ["ynab-import-dismiss"];
+
 export default function YnabImports() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("pending");
+  const approving = usePendingVariables<string>(APPROVE_KEY);
+  const dismissing = usePendingVariables<string>(DISMISS_KEY);
   const pageSize = 20;
 
   const params = new URLSearchParams({
@@ -48,12 +55,16 @@ export default function YnabImports() {
   });
 
   const approveMutation = useMutation({
+    mutationKey: APPROVE_KEY,
     mutationFn: (id: string) =>
       apiFetch(`/api/ynab/imports/${id}/approve`, { method: "POST" }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.ynabImports });
-      invalidateFillUpData(queryClient);
       toast("Import approved and fill-up created", "success");
+      // Returned so the row stays pending until the list has reloaded.
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.ynabImports }),
+        invalidateFillUpData(queryClient),
+      ]);
     },
     onError: (err) => {
       toast(errorMessage(err, "Failed to approve"), "error");
@@ -61,11 +72,12 @@ export default function YnabImports() {
   });
 
   const dismissMutation = useMutation({
+    mutationKey: DISMISS_KEY,
     mutationFn: (id: string) =>
       apiFetch(`/api/ynab/imports/${id}`, { method: "DELETE" }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.ynabImports });
       toast("Import dismissed", "success");
+      return queryClient.invalidateQueries({ queryKey: queryKeys.ynabImports });
     },
     onError: (err) => {
       toast(errorMessage(err, "Failed to dismiss"), "error");
@@ -160,9 +172,10 @@ export default function YnabImports() {
                   key={imp.id}
                   import_={imp}
                   vehicles={vehicles ?? []}
-                  onSubmit={(formData) =>
-                    updateMutation.mutate({ id: imp.id, data: formData })
-                  }
+                  onSubmit={(formData) => {
+                    if (!updateMutation.isPending)
+                      updateMutation.mutate({ id: imp.id, data: formData });
+                  }}
                   onCancel={() => setEditingId(null)}
                   isPending={updateMutation.isPending}
                 />
@@ -173,8 +186,12 @@ export default function YnabImports() {
                   onEdit={() => setEditingId(imp.id)}
                   onApprove={() => approveMutation.mutate(imp.id)}
                   onDismiss={() => dismissMutation.mutate(imp.id)}
-                  isPending={
-                    approveMutation.isPending || dismissMutation.isPending
+                  pendingAction={
+                    approving.includes(imp.id)
+                      ? "approve"
+                      : dismissing.includes(imp.id)
+                        ? "dismiss"
+                        : null
                   }
                 />
               )
@@ -219,13 +236,14 @@ function ImportCard({
   onEdit,
   onApprove,
   onDismiss,
-  isPending,
+  pendingAction,
 }: {
   import_: YnabImport;
   onEdit: () => void;
   onApprove: () => void;
   onDismiss: () => void;
-  isPending: boolean;
+  /** The action running on this import, if any. */
+  pendingAction: "approve" | "dismiss" | null;
 }) {
   const amount = Math.abs(import_.amountMilliunits / 1000);
 
@@ -288,7 +306,9 @@ function ImportCard({
               variant="success"
               size="sm"
               onClick={onApprove}
-              disabled={isPending}
+              pending={pendingAction === "approve"}
+              pendingLabel="Approving..."
+              disabled={pendingAction === "dismiss"}
             >
               Approve
             </Button>
@@ -296,7 +316,9 @@ function ImportCard({
               variant="danger-outline"
               size="sm"
               onClick={onDismiss}
-              disabled={isPending}
+              pending={pendingAction === "dismiss"}
+              pendingLabel="Dismissing..."
+              disabled={pendingAction === "approve"}
             >
               Dismiss
             </Button>
@@ -437,17 +459,20 @@ function ImportEditForm({
         </div>
       </div>
 
-      <div className="mt-4 flex gap-2">
-        <Button type="submit" pending={isPending} pendingLabel="Saving...">
-          Save
-        </Button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-        >
-          Cancel
-        </button>
+      <div>
+        <div className="mt-4 flex gap-2">
+          <Button type="submit" pending={isPending} pendingLabel="Saving...">
+            Save
+          </Button>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+          >
+            Cancel
+          </button>
+        </div>
+        <SlowPendingNotice pending={isPending} className="text-left" />
       </div>
     </form>
   );

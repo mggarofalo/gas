@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { apiFetch, apiFetchRaw, errorMessage } from "@/lib/api";
@@ -32,7 +33,9 @@ export default function FillUpDetail() {
     onSettled: () => invalidateFillUpData(queryClient, fillUpId),
   });
 
+  const [receiptLoading, setReceiptLoading] = useState(false);
   async function handleViewReceipt() {
+    setReceiptLoading(true);
     // Open synchronously to preserve the user gesture; assign location after fetch.
     const tab = window.open("about:blank", "_blank");
     try {
@@ -49,6 +52,8 @@ export default function FillUpDetail() {
     } catch (err) {
       tab?.close();
       toast(errorMessage(err, "Failed to load receipt"), "error");
+    } finally {
+      setReceiptLoading(false);
     }
   }
 
@@ -173,7 +178,12 @@ export default function FillUpDetail() {
       {fillUp.receiptUrl && (
         <div className="rounded-xl bg-white dark:bg-gray-800 p-6 shadow-sm dark:shadow-gray-900/30">
           <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-gray-100">Receipt</h2>
-          <Button variant="link" size="inline" onClick={handleViewReceipt}>
+          <Button
+            variant="link"
+            size="inline"
+            onClick={handleViewReceipt}
+            pending={receiptLoading}
+          >
             View Receipt
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path

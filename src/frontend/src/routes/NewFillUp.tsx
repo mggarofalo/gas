@@ -16,6 +16,7 @@ import type {
   YnabCategory,
 } from "@/lib/types";
 import Button from "@/components/Button";
+import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
 import CurrencyInput from "@/components/CurrencyInput";
 import { uploadReceiptInBackground } from "@/lib/receiptUpload";
@@ -74,7 +75,7 @@ export default function NewFillUp() {
     control,
     setValue,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<FillUpFormData>({
     resolver: standardSchemaResolver(fillUpSchema),
     defaultValues: {
@@ -288,7 +289,9 @@ export default function NewFillUp() {
       <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">New Fill-Up</h1>
 
       <form
-        onSubmit={handleSubmit((data) => createMutation.mutate(data))}
+        onSubmit={handleSubmit((data) => {
+          if (!createMutation.isPending) createMutation.mutate(data);
+        })}
         className="space-y-6 rounded-xl bg-white dark:bg-gray-800 p-6 shadow-sm dark:shadow-gray-900/30"
       >
         {/* Vehicle + Date */}
@@ -620,21 +623,24 @@ export default function NewFillUp() {
         </div>
 
         {/* Submit */}
-        <div className="flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={() => navigate({ to: "/fill-ups" })}
-            className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-          >
-            Cancel
-          </button>
-          <Button
-            type="submit"
-            pending={isSubmitting || createMutation.isPending}
-            pendingLabel="Saving..."
-          >
-            Save Fill-Up
-          </Button>
+        <div>
+          <div className="flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => navigate({ to: "/fill-ups" })}
+              className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+            >
+              Cancel
+            </button>
+            <Button
+              type="submit"
+              pending={createMutation.isPending}
+              pendingLabel="Saving..."
+            >
+              Save Fill-Up
+            </Button>
+          </div>
+          <SlowPendingNotice pending={createMutation.isPending} className="text-right" />
         </div>
       </form>
     </div>

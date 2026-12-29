@@ -36,7 +36,8 @@
 ## Shared Components
 
 - **Layout**: Sidebar nav + mobile hamburger drawer
-- **Spinner**: Loading indicator
+- **Spinner**: Loading indicator. `size="sm"` sits beside a label and takes the text colour; `label` is what screen readers hear
+- **Button**: For any action that can be pending (see "Async feedback"). Static buttons stay plain `<button>`s
 - **EmptyState**: No-data placeholder
 - **Toast**: Context + hook for notifications
 - **CurrencyInput**: Controlled numeric input with an ATM-style progressive mask (see below)
@@ -56,6 +57,26 @@
   the display string with separators.
 - `type="text"` + `inputMode="numeric"` gets iOS Safari's number pad. `type="number"`
   brings up the full keyboard there, which is what this replaced.
+
+## Async feedback
+
+The behaviour is specified in `openspec/specs/web-async-feedback`. The pieces:
+
+- **A pending button** (`Button` with `pending` and `pendingLabel`) shows a small
+  spinner and the pending label at full colour. It is `aria-disabled`, not
+  `disabled`, so it keeps keyboard focus, and it swallows clicks itself, which
+  also blocks a second submit by Enter. Each form's submit handler returns
+  early while its save is pending as well. `disabled` (faded) now only means
+  "not available".
+- **A slow save** explains itself: `SlowPendingNotice` under the save button
+  uses `useSlowPending` (`src/lib/useSlowPending.ts`) to say "Still saving…"
+  after 3 seconds and "Taking longer than usual. Keep this page open." after 15.
+  A fill-up save waits for the YNAB push, so this is a normal case.
+- **Row actions** (vehicle Deactivate/Reactivate, import Approve/Dismiss) mark
+  only their own row. Each mutation has a `mutationKey`, and
+  `usePendingVariables(key)` (`src/lib/usePendingVariables.ts`) lists the ids of
+  every call still running. The mutation's `onSuccess` returns the invalidation
+  promise, so the row stays pending until the list has reloaded.
 
 ## Dashboard
 

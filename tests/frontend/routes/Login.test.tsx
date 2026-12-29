@@ -131,8 +131,16 @@ describe("Login", () => {
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Signing in..." })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Signing in..." })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
     });
+
+    // A second press, or Enter in a field, sends nothing more.
+    await user.click(screen.getByRole("button", { name: "Signing in..." }));
+    await user.type(screen.getByLabelText("Password"), "{Enter}");
+    expect(mockLogin).toHaveBeenCalledTimes(1);
 
     resolveLogin({ accessToken: "a", refreshToken: "r" });
     await waitFor(() => {
