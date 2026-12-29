@@ -40,7 +40,13 @@
 - **Button**: For any action that can be pending (see "Async feedback"). Static buttons stay plain `<button>`s
 - **EmptyState**: No-data placeholder, only for data that loaded and is empty
 - **QueryState**: What a page shows in place of data it does not have (see "Async feedback")
-- **Toast**: Context + hook for notifications
+- **Toast**: Context + hook for notifications. Toasts are added to two live
+  regions that are always mounted (`role="status"`, and `role="alert"` for
+  errors), because a screen reader announces additions to an existing region.
+  Success and info toasts leave after 4 seconds; error toasts stay until
+  dismissed. On a phone they sit at the top under the header, clear of a
+  form's buttons; from `sm` up, bottom right. In tests, `tests/frontend/pageAlert.ts`
+  finds a page's own alert without the toast region
 - **CurrencyInput**: Controlled numeric input with an ATM-style progressive mask (see below)
 
 ### CurrencyInput and the number mask

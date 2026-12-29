@@ -27,7 +27,7 @@ export default function FillUpDetail() {
       const { ynabSyncStatus: status, ynabSyncError: error } = result;
       if (status === "synced") toast("Sent to YNAB", "success");
       else if (status === "none") toast("YNAB sync is not configured", "info");
-      else toast(error ?? `YNAB sync is ${status}`, "error", 8000);
+      else toast(error ?? `YNAB sync is ${status}`, "error");
     },
     onError: (err) => toast(errorMessage(err, "YNAB sync failed"), "error"),
     onSettled: () => invalidateFillUpData(queryClient, fillUpId),

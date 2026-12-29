@@ -163,8 +163,7 @@ export default function EditFillUp() {
           onFailure: (err) => {
             toast(
               `Receipt upload failed: ${err.message}. You can re-attach it from the fill-up's edit page.`,
-              "error",
-              10000
+              "error"
             );
           },
         });

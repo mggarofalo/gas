@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { findPageAlert, queryPageAlert } from "../pageAlert";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/components/Toast";
 import { ApiError } from "@/lib/api";
@@ -123,9 +124,10 @@ describe("NewFillUp save", () => {
     await fillAndSave(user);
 
     expect(await screen.findByText("Fill-up created")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(
+    const toast = screen.getByText(
       "YNAB sync failed: YNAB API token is invalid or revoked. Retry from the fill-up's page.",
     );
+    expect(toast.closest('[role="alert"]')).not.toBeNull();
     expect(mockNavigate).toHaveBeenCalledWith({ to: "/fill-ups" });
   });
 
@@ -150,7 +152,7 @@ describe("NewFillUp save", () => {
 
     await fillAndSave(user);
 
-    const alert = await screen.findByRole("alert");
+    const alert = await findPageAlert();
     expect(alert).toHaveTextContent("Vehicle not found");
     expect(alert).toHaveFocus();
     expect(alert.closest("form")).not.toBeNull();
@@ -169,11 +171,11 @@ describe("NewFillUp save", () => {
     renderNew();
 
     await fillAndSave(user);
-    await screen.findByRole("alert");
+    await findPageAlert();
     await user.click(screen.getByRole("button", { name: "Save Fill-Up" }));
 
     await screen.findByRole("button", { name: "Saving..." });
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(queryPageAlert()).toBeNull();
   });
 
   it("fails at once when the server can't be reached, even if the browser says it is offline", async () => {
@@ -187,7 +189,7 @@ describe("NewFillUp save", () => {
     try {
       await fillAndSave(user);
 
-      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't reach the server");
+      expect(await findPageAlert()).toHaveTextContent("Couldn't reach the server");
       await waitFor(() =>
         expect(screen.getByRole("button", { name: "Save Fill-Up" })).not.toHaveAttribute("aria-disabled"),
       );
