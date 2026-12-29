@@ -1,4 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 type Theme = "light" | "dark" | "system";
 
@@ -11,15 +18,16 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const STORAGE_KEY = "gas_theme";
+const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 function getSystemPreference(): "light" | "dark" {
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return window.matchMedia(DARK_QUERY).matches ? "dark" : "light";
 }
 
-function applyTheme(theme: Theme) {
-  const resolved = theme === "system" ? getSystemPreference() : theme;
-  document.documentElement.classList.toggle("dark", resolved === "dark");
-  return resolved;
+function subscribeToSystemPreference(onChange: () => void) {
+  const mq = window.matchMedia(DARK_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -29,33 +37,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return "system";
   });
 
-  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">(() =>
-    theme === "system" ? getSystemPreference() : theme
-  );
+  // The device's preference lives outside React; subscribing keeps System in step with it.
+  const systemPreference = useSyncExternalStore(subscribeToSystemPreference, getSystemPreference);
+  const resolvedTheme = theme === "system" ? systemPreference : theme;
 
   const setTheme = useCallback((newTheme: Theme) => {
     setThemeState(newTheme);
     localStorage.setItem(STORAGE_KEY, newTheme);
   }, []);
 
-  // Apply theme class to <html> whenever theme changes
+  // Dark is applied as a class on <html>
   useEffect(() => {
-    const resolved = applyTheme(theme);
-    setResolvedTheme(resolved);
-  }, [theme]);
-
-  // Listen for system preference changes when in system mode
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    function handleChange() {
-      if (theme === "system") {
-        const resolved = applyTheme("system");
-        setResolvedTheme(resolved);
-      }
-    }
-    mq.addEventListener("change", handleChange);
-    return () => mq.removeEventListener("change", handleChange);
-  }, [theme]);
+    document.documentElement.classList.toggle("dark", resolvedTheme === "dark");
+  }, [resolvedTheme]);
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, resolvedTheme }}>
