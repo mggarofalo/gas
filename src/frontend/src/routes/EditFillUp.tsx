@@ -8,6 +8,7 @@ import { apiFetch, errorMessage } from "@/lib/api";
 import { invalidateFillUpData, queryKeys } from "@/lib/queryKeys";
 import type { FillUp, Vehicle, StationSuggestion } from "@/lib/types";
 import Button from "@/components/Button";
+import FormError from "@/components/FormError";
 import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
 import CurrencyInput from "@/components/CurrencyInput";
@@ -169,9 +170,6 @@ export default function EditFillUp() {
       }
 
       navigate({ to: "/fill-ups/$fillUpId", params: { fillUpId } });
-    },
-    onError: (err) => {
-      toast(errorMessage(err, "Failed to update fill-up"), "error");
     },
   });
 
@@ -435,6 +433,7 @@ export default function EditFillUp() {
 
         {/* Submit */}
         <div>
+          <FormError message={updateMutation.error ? errorMessage(updateMutation.error, "Failed to update fill-up") : null} />
           <div className="flex justify-end gap-3">
             <button
               type="button"

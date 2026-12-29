@@ -9,6 +9,7 @@ import { usePendingVariables } from "@/lib/usePendingVariables";
 import { formatDateOnly } from "@/lib/date";
 import type { YnabImportPage, YnabImport, Vehicle } from "@/lib/types";
 import Button from "@/components/Button";
+import FormError from "@/components/FormError";
 import SlowPendingNotice from "@/components/SlowPendingNotice";
 import { useToast } from "@/components/Toast";
 import Spinner from "@/components/Spinner";
@@ -101,9 +102,6 @@ export default function YnabImports() {
       toast("Import updated", "success");
       setEditingId(null);
     },
-    onError: (err) => {
-      toast(errorMessage(err, "Failed to update"), "error");
-    },
   });
 
   const syncMutation = useMutation({
@@ -178,12 +176,21 @@ export default function YnabImports() {
                   }}
                   onCancel={() => setEditingId(null)}
                   isPending={updateMutation.isPending}
+                  error={
+                    updateMutation.error
+                      ? errorMessage(updateMutation.error, "Failed to update")
+                      : null
+                  }
                 />
               ) : (
                 <ImportCard
                   key={imp.id}
                   import_={imp}
-                  onEdit={() => setEditingId(imp.id)}
+                  onEdit={() => {
+                    // Drop the error of an earlier edit.
+                    updateMutation.reset();
+                    setEditingId(imp.id);
+                  }}
                   onApprove={() => approveMutation.mutate(imp.id)}
                   onDismiss={() => dismissMutation.mutate(imp.id)}
                   pendingAction={
@@ -335,12 +342,15 @@ function ImportEditForm({
   onSubmit,
   onCancel,
   isPending,
+  error,
 }: {
   import_: YnabImport;
   vehicles: Vehicle[];
   onSubmit: (data: EditImportFormData) => void;
   onCancel: () => void;
   isPending: boolean;
+  /** Why the last save failed, if it did. */
+  error: string | null;
 }) {
   const formId = useId();
   const {
@@ -460,6 +470,7 @@ function ImportEditForm({
       </div>
 
       <div>
+        <FormError message={error} />
         <div className="mt-4 flex gap-2">
           <Button type="submit" pending={isPending} pendingLabel="Saving...">
             Save

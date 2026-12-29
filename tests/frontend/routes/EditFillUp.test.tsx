@@ -128,4 +128,42 @@ describe("EditFillUp", () => {
     expect(form.get("totalCost")).toBe("45");
     expect(form.has("gallons")).toBe(false);
   });
+
+  it("shows a failed save inline above the button and keeps the entered values", async () => {
+    const user = userEvent.setup();
+    const { ApiError } = await import("@/lib/api");
+    mockApiFetch.mockRejectedValue(
+      new ApiError("Odometer must be greater than the previous fill-up", 400),
+    );
+    renderEdit();
+
+    const station = await screen.findByLabelText("Station Name");
+    await user.clear(station);
+    await user.type(station, "Other Station");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Odometer must be greater than the previous fill-up");
+    expect(alert).toHaveFocus();
+    expect(alert.closest("form")).not.toBeNull();
+    // Inline only: no toast repeats it.
+    expect(screen.getAllByText("Odometer must be greater than the previous fill-up")).toHaveLength(1);
+    expect(station).toHaveValue("Other Station");
+  });
+
+  it("clears the error while the next save runs", async () => {
+    const user = userEvent.setup();
+    const { ApiError } = await import("@/lib/api");
+    mockApiFetch.mockRejectedValueOnce(new ApiError("Odometer too low", 400));
+    mockApiFetch.mockReturnValueOnce(new Promise(() => {}));
+    renderEdit();
+
+    await screen.findByLabelText("Station Name");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    expect(await screen.findByRole("button", { name: "Saving..." })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
