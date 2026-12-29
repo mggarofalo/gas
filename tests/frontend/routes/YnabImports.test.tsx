@@ -146,3 +146,37 @@ describe("YnabImports row actions", () => {
     expect(costco.getByRole("button", { name: "Dismiss" })).toBeEnabled();
   });
 });
+
+describe("YnabImports paging and filtering", () => {
+  it("keeps the previous tab's rows, dimmed and busy, until the next tab arrives", async () => {
+    mockApiFetch.mockReset();
+    let approved!: (value: unknown) => void;
+    mockApiFetch.mockImplementation((url: string) => {
+      if (url === "/api/vehicles") return Promise.resolve([]);
+      if (url.includes("status=pending")) {
+        return Promise.resolve({ items: [makeImport("i1", "Costco Gas")], page: 1, pageSize: 20, totalCount: 1 });
+      }
+      return new Promise((resolve) => {
+        approved = resolve;
+      });
+    });
+    renderImports();
+    const region = () => screen.getByText("Costco Gas").closest("[aria-busy]") as HTMLElement;
+    await screen.findByText("Costco Gas");
+    expect(region()).toHaveAttribute("aria-busy", "false");
+
+    await userEvent.click(screen.getByRole("button", { name: "approved" }));
+
+    await waitFor(() => expect(region()).toHaveAttribute("aria-busy", "true"));
+    expect(region()).toHaveClass("opacity-50");
+
+    approved({
+      items: [{ ...makeImport("i2", "Shell"), status: "approved" }],
+      page: 1, pageSize: 20, totalCount: 1,
+    });
+
+    expect(await screen.findByText("Shell")).toBeInTheDocument();
+    expect(screen.queryByText("Costco Gas")).not.toBeInTheDocument();
+  });
+});
+

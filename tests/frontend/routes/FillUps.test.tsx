@@ -112,12 +112,13 @@ describe("FillUps YNAB status flag", () => {
 
 const { ApiError } = await import("@/lib/api");
 
+const row = {
+  id: "f1", vehicleId: "v1", vehicleLabel: "2025 Honda Civic", date: "2026-12-01",
+  odometerMiles: 1000, gallons: 10, pricePerGallon: 3, totalCost: 30, octaneRating: 87,
+  stationName: "Costco", tripMiles: null, mpg: null, ynabSyncStatus: "none", ynabSyncError: null,
+};
+
 describe("FillUps load states", () => {
-  const row = {
-    id: "f1", vehicleId: "v1", vehicleLabel: "2025 Honda Civic", date: "2026-12-01",
-    odometerMiles: 1000, gallons: 10, pricePerGallon: 3, totalCost: 30, octaneRating: 87,
-    stationName: "Costco", tripMiles: null, mpg: null, ynabSyncStatus: "none", ynabSyncError: null,
-  };
   let list: () => Promise<unknown>;
 
   beforeEach(() => {
@@ -154,5 +155,88 @@ describe("FillUps load states", () => {
 
     expect(await screen.findByText("No fill-ups found")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("FillUps paging and filtering", () => {
+  const civic = { id: "v1", label: "2025 Honda Civic" };
+  /** One row per page, named for the request that produced it. */
+  function pageOf(station: string) {
+    return { items: [{ ...row, stationName: station }], page: 1, pageSize: 15, totalCount: 40 };
+  }
+  let next: { resolve: (value: unknown) => void } | null;
+
+  beforeEach(() => {
+    mockApiFetch.mockReset();
+    next = null;
+    mockApiFetch.mockImplementation((url: string) => {
+      if (url === "/api/vehicles") return Promise.resolve([civic]);
+      const params = new URLSearchParams(url.split("?")[1]);
+      // The first page, unfiltered, answers at once; anything else waits for the test.
+      if (params.get("page") === "1" && !params.get("vehicleId")) {
+        return Promise.resolve(pageOf("Costco"));
+      }
+      return new Promise((resolve) => {
+        next = { resolve };
+      });
+    });
+  });
+
+  function rowsRegion() {
+    return screen.getAllByText("Costco")[0].closest("[aria-busy]") as HTMLElement;
+  }
+
+  it("keeps the previous page, dimmed and busy, until the next arrives", async () => {
+    renderFillUps();
+    await screen.findAllByText("Costco");
+    expect(rowsRegion()).toHaveAttribute("aria-busy", "false");
+
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    await waitFor(() => expect(rowsRegion()).toHaveAttribute("aria-busy", "true"));
+    expect(rowsRegion()).toHaveClass("opacity-50");
+    expect(screen.getAllByText("Costco").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument(); // no spinner
+    expect(screen.getByText("Page 2 of 3")).toHaveAttribute("class", "sr-only");
+    expect(screen.getByText("Page 2 of 3").parentElement).toHaveAttribute("aria-live", "polite");
+
+    next!.resolve(pageOf("Shell"));
+
+    expect((await screen.findAllByText("Shell")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Costco")).not.toBeInTheDocument();
+    const region = screen.getAllByText("Shell")[0].closest("[aria-busy]");
+    expect(region).toHaveAttribute("aria-busy", "false");
+    expect(region).not.toHaveClass("opacity-50");
+  });
+
+  it("keeps the unfiltered rows, dimmed, while a filter loads", async () => {
+    renderFillUps();
+    await screen.findAllByText("Costco");
+
+    await userEvent.selectOptions(
+      screen.getByLabelText("Vehicle"),
+      await screen.findByRole("option", { name: civic.label }),
+    );
+
+    await waitFor(() => expect(rowsRegion()).toHaveAttribute("aria-busy", "true"));
+    expect(screen.queryByText("No fill-ups found")).not.toBeInTheDocument();
+
+    next!.resolve(pageOf("Shell"));
+    expect((await screen.findAllByText("Shell")).length).toBeGreaterThan(0);
+  });
+
+  it("shows the error panel when the next page fails", async () => {
+    renderFillUps();
+    await screen.findAllByText("Costco");
+    mockApiFetch.mockImplementation((url: string) =>
+      url === "/api/vehicles"
+        ? Promise.resolve([civic])
+        : Promise.reject(new ApiError("Database is unavailable", 500)),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Database is unavailable");
+    expect(screen.queryByText("Costco")).not.toBeInTheDocument();
   });
 });

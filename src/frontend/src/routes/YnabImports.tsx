@@ -1,5 +1,10 @@
 import { useId, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
@@ -53,6 +58,8 @@ export default function YnabImports() {
   const importsQuery = useQuery({
     queryKey: queryKeys.ynabImportPage(page, statusFilter),
     queryFn: () => apiFetch<YnabImportPage>(`/api/ynab/imports?${params}`),
+    // Keep the rows on screen while another page or tab loads.
+    placeholderData: keepPreviousData,
   });
 
   const approveMutation = useMutation({
@@ -115,7 +122,7 @@ export default function YnabImports() {
     },
   });
 
-  const { data } = importsQuery;
+  const { data, isPlaceholderData } = importsQuery;
   const totalPages = data ? Math.ceil(data.totalCount / pageSize) : 0;
 
   return (
@@ -164,7 +171,11 @@ export default function YnabImports() {
         />
       ) : (
         <>
-          <div className="space-y-4">
+          {/* The rows of the previous page stay, dimmed, while the next loads. */}
+          <div
+            aria-busy={isPlaceholderData}
+            className={`space-y-4 transition-opacity ${isPlaceholderData ? "opacity-50" : ""}`}
+          >
             {data.items.map((imp) =>
               editingId === imp.id ? (
                 <ImportEditForm
@@ -220,8 +231,16 @@ export default function YnabImports() {
                 >
                   Previous
                 </button>
-                <span className="flex items-center px-3 text-sm text-gray-500 dark:text-gray-400">
-                  {page} / {totalPages}
+                <span
+                  aria-live="polite"
+                  className="flex items-center px-3 text-sm text-gray-500 dark:text-gray-400"
+                >
+                  <span className="sr-only">
+                    Page {page} of {totalPages}
+                  </span>
+                  <span aria-hidden="true">
+                    {page} / {totalPages}
+                  </span>
                 </span>
                 <button
                   disabled={page >= totalPages}
