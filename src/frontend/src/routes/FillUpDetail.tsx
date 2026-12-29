@@ -4,6 +4,7 @@ import { apiFetch, apiFetchRaw, errorMessage } from "@/lib/api";
 import { invalidateFillUpData, queryKeys } from "@/lib/queryKeys";
 import { formatDateOnly } from "@/lib/date";
 import type { FillUp, YnabSyncResult } from "@/lib/types";
+import Button from "@/components/Button";
 import Spinner from "@/components/Spinner";
 import { useToast } from "@/components/Toast";
 import SyncBadge from "@/components/SyncBadge";
@@ -143,18 +144,14 @@ export default function FillUpDetail() {
           )}
           {(fillUp.ynabSyncStatus === "failed" || fillUp.ynabSyncStatus === "pending") && (
             <div className="flex justify-end">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => ynabRetry.mutate()}
-                disabled={ynabRetry.isPending}
-                className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50"
+                pending={ynabRetry.isPending}
+                pendingLabel="Contacting YNAB…"
               >
-                {ynabRetry.isPending
-                  ? "Contacting YNAB…"
-                  : fillUp.ynabSyncStatus === "failed"
-                    ? "Retry YNAB Sync"
-                    : "Check YNAB Again"}
-              </button>
+                {fillUp.ynabSyncStatus === "failed" ? "Retry YNAB Sync" : "Check YNAB Again"}
+              </Button>
             </div>
           )}
           {fillUp.ynabAccountName && (
@@ -176,11 +173,7 @@ export default function FillUpDetail() {
       {fillUp.receiptUrl && (
         <div className="rounded-xl bg-white dark:bg-gray-800 p-6 shadow-sm dark:shadow-gray-900/30">
           <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-gray-100">Receipt</h2>
-          <button
-            type="button"
-            onClick={handleViewReceipt}
-            className="inline-flex items-center gap-2 text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
-          >
+          <Button variant="link" size="inline" onClick={handleViewReceipt}>
             View Receipt
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
@@ -190,7 +183,7 @@ export default function FillUpDetail() {
                 d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
               />
             </svg>
-          </button>
+          </Button>
         </div>
       )}
     </div>

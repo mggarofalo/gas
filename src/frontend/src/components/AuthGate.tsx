@@ -47,7 +47,7 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
         aria-busy="true"
         className="flex h-screen items-center justify-center bg-gray-50 dark:bg-gray-900"
       >
-        <Spinner />
+        <Spinner label={null} />
         <span className="sr-only">Restoring your session</span>
       </div>
     );

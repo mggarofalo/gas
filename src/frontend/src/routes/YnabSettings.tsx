@@ -6,6 +6,7 @@ import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { apiFetch, errorMessage } from "@/lib/api";
 import { queryKeys } from "@/lib/queryKeys";
 import type { YnabConfig, YnabPlan, YnabAccount, YnabCategory } from "@/lib/types";
+import Button from "@/components/Button";
 import { useToast } from "@/components/Toast";
 import Spinner from "@/components/Spinner";
 
@@ -203,13 +204,13 @@ export default function YnabSettings() {
               </p>
             )}
             <div className="flex gap-2">
-              <button
+              <Button
                 type="submit"
-                disabled={saveTokenMutation.isPending}
-                className="rounded-lg bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50"
+                pending={saveTokenMutation.isPending}
+                pendingLabel="Saving..."
               >
-                {saveTokenMutation.isPending ? "Saving..." : "Save Token"}
-              </button>
+                Save Token
+              </Button>
               <button
                 type="button"
                 onClick={() => setShowTokenForm(false)}
@@ -290,21 +291,21 @@ export default function YnabSettings() {
             </div>
 
             <div className="flex gap-3">
-              <button
+              <Button
                 type="submit"
-                disabled={saveConfigMutation.isPending}
-                className="rounded-lg bg-blue-600 dark:bg-blue-500 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 dark:hover:bg-blue-600 disabled:opacity-50"
+                pending={saveConfigMutation.isPending}
+                pendingLabel="Saving..."
               >
-                {saveConfigMutation.isPending ? "Saving..." : "Save Settings"}
-              </button>
-              <button
-                type="button"
+                Save Settings
+              </Button>
+              <Button
+                variant="secondary"
                 onClick={() => pullMutation.mutate()}
-                disabled={pullMutation.isPending}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                pending={pullMutation.isPending}
+                pendingLabel="Pulling..."
               >
-                {pullMutation.isPending ? "Pulling..." : "Pull from YNAB"}
-              </button>
+                Pull from YNAB
+              </Button>
             </div>
           </form>
         </div>

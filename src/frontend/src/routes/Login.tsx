@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
+import Button from "@/components/Button";
 import { errorMessage, login, setTokens, mustResetPassword } from "@/lib/api";
 
 const loginSchema = z.object({
@@ -86,13 +87,15 @@ export default function Login() {
               )}
             </div>
 
-            <button
+            <Button
               type="submit"
-              disabled={isSubmitting}
-              className="w-full rounded-lg bg-blue-600 dark:bg-blue-500 px-4 py-2.5 text-sm font-medium text-white shadow-sm dark:shadow-gray-900/30 hover:bg-blue-700 dark:hover:bg-blue-600 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 focus:outline-none disabled:opacity-50"
+              size="lg"
+              pending={isSubmitting}
+              pendingLabel="Signing in..."
+              className="w-full focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 focus:outline-none"
             >
-              {isSubmitting ? "Signing in..." : "Sign in"}
-            </button>
+              Sign in
+            </Button>
           </form>
         </div>
       </div>
