@@ -1,6 +1,6 @@
 services:
   init:
-    image: alpine:3.21
+    image: alpine:3.25
     container_name: gas-init
     restart: "no"
     entrypoint: /bin/sh
